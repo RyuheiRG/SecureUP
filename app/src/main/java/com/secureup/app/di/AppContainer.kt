@@ -1,11 +1,13 @@
 package com.secureup.app.di
 
 import android.content.Context
+import com.secureup.app.BuildConfig
+import com.secureup.app.data.crypto.CryptoManager
 import com.secureup.app.data.export.ScanHistoryPdfWriter
 import com.secureup.app.data.local.SecureUpDatabase
 import com.secureup.app.data.remote.NetworkModule
-import com.secureup.app.data.repository.FakeAuthRepository
 import com.secureup.app.data.repository.HibpBreachRepository
+import com.secureup.app.data.repository.RemoteAuthRepository
 import com.secureup.app.data.repository.RoomScanHistoryRepository
 import com.secureup.app.data.repository.SessionManager
 import com.secureup.app.data.scanner.QrCodeReader
@@ -24,7 +26,12 @@ class AppContainer(context: Context) {
 
     val sessionManager = SessionManager()
 
-    val authRepository: AuthRepository = FakeAuthRepository()
+    private val cryptoManager = CryptoManager()
+
+    val authRepository: AuthRepository = RemoteAuthRepository(
+        api = NetworkModule.createAuthApi(BuildConfig.API_BASE_URL),
+        cryptoManager = cryptoManager,
+    )
 
     val breachRepository: BreachRepository =
         HibpBreachRepository(api = NetworkModule.createHibpApi())

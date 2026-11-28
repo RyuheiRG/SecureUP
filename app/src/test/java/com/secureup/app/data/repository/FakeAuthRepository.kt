@@ -3,6 +3,7 @@ package com.secureup.app.data.repository
 import com.secureup.app.domain.model.User
 import com.secureup.app.domain.repository.AuthRepository
 import com.secureup.app.domain.repository.AuthResult
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.delay
 
 /**
@@ -29,7 +30,10 @@ class FakeAuthRepository(
                 user = User(
                     id = "fake-user-id-123",
                     email = cleanEmail,
-                )
+                ),
+                accessToken = FAKE_ACCESS_TOKEN,
+                vaultKey = fakeVaultKey(),
+                expiresInSeconds = 1_800L,
             )
         }
 
@@ -49,10 +53,19 @@ class FakeAuthRepository(
                 user = User(
                     id = "fake-user-id-123",
                     email = cleanEmail,
-                )
+                ),
+                accessToken = FAKE_ACCESS_TOKEN,
+                vaultKey = fakeVaultKey(),
+                expiresInSeconds = 1_800L,
             )
         }
 
         return AuthResult.Failure("Error al registrar cuenta")
+    }
+
+    private fun fakeVaultKey() = SecretKeySpec(ByteArray(32), "AES")
+
+    private companion object {
+        const val FAKE_ACCESS_TOKEN = "fake-access-token"
     }
 }
