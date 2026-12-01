@@ -123,7 +123,12 @@ class AuthViewModel(
             val result = authRepository.login(validation.sanitizedEmail, currentState.password)
             when (result) {
                 is AuthResult.Success -> {
-                    sessionManager.signIn(result.user)
+                    sessionManager.signIn(
+                        user = result.user,
+                        accessToken = result.accessToken,
+                        vaultKey = result.vaultKey,
+                        expiresInSeconds = result.expiresInSeconds,
+                    )
                     _loginUiState.update {
                         it.copy(
                             password = "", // Limpieza de contraseña
@@ -210,7 +215,12 @@ class AuthViewModel(
             val result = authRepository.register(validation.sanitizedEmail, currentState.masterPassword)
             when (result) {
                 is AuthResult.Success -> {
-                    sessionManager.signIn(result.user)
+                    sessionManager.signIn(
+                        user = result.user,
+                        accessToken = result.accessToken,
+                        vaultKey = result.vaultKey,
+                        expiresInSeconds = result.expiresInSeconds,
+                    )
                     _registerUiState.update {
                         it.copy(
                             masterPassword = "", // Limpieza de contraseña

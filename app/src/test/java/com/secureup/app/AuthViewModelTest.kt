@@ -5,12 +5,14 @@ import com.secureup.app.domain.model.User
 import com.secureup.app.domain.repository.AuthRepository
 import com.secureup.app.domain.repository.AuthResult
 import com.secureup.app.viewmodel.AuthViewModel
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -67,6 +69,8 @@ class AuthViewModelTest {
         assertEquals(1, repository.loginCalls)
         assertEquals("usuario@correo.com", repository.lastLoginEmail)
         assertEquals("usuario@correo.com", sessionManager.currentUser.value?.email)
+        assertEquals("test-access-token", sessionManager.accessToken)
+        assertNotNull(sessionManager.vaultKey)
     }
 
     @Test
@@ -115,6 +119,8 @@ class AuthViewModelTest {
         assertTrue(state.isAuthenticated)
         assertEquals("", state.masterPassword)
         assertEquals("", state.confirmMasterPassword)
+        assertEquals("test-access-token", sessionManager.accessToken)
+        assertNotNull(sessionManager.vaultKey)
     }
 
     /**
@@ -122,10 +128,8 @@ class AuthViewModelTest {
      */
     private class RecordingAuthRepository : AuthRepository {
 
-        var loginResult: AuthResult =
-            AuthResult.Success(User(id = "user-id", email = "usuario@correo.com"))
-        var registerResult: AuthResult =
-            AuthResult.Success(User(id = "user-id", email = "usuario@correo.com"))
+        var loginResult: AuthResult = successResult()
+        var registerResult: AuthResult = successResult()
 
         var loginCalls = 0
         var registerCalls = 0
@@ -143,5 +147,12 @@ class AuthViewModelTest {
             lastRegisterEmail = email
             return registerResult
         }
+
+        private fun successResult() = AuthResult.Success(
+            user = User(id = "user-id", email = "usuario@correo.com"),
+            accessToken = "test-access-token",
+            vaultKey = SecretKeySpec(ByteArray(32), "AES"),
+            expiresInSeconds = 1_800L,
+        )
     }
 }

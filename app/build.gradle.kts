@@ -20,7 +20,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Emulador Android -> backend local de Docker. En un dispositivo
+            // físico hay que usar la IP LAN de la computadora.
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+        }
         release {
+            // Placeholder: se reemplaza cuando el backend tenga un dominio
+            // HTTPS público. Nunca se usa HTTP en release.
+            buildConfigField("String", "API_BASE_URL", "\"https://api.secureup.example/\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -65,6 +73,7 @@ dependencies {
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.scalars)
+    implementation(libs.retrofit.gson)
 
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
