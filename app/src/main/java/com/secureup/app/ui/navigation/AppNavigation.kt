@@ -2,12 +2,15 @@ package com.secureup.app.ui.navigation
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.secureup.app.di.AppGraph
 import com.secureup.app.ui.components.BottomBarDestination
 import com.secureup.app.ui.screens.BreachCheckScreen
 import com.secureup.app.ui.screens.HomeScreen
@@ -19,6 +22,7 @@ import com.secureup.app.ui.screens.ScanHistoryScreen
 import com.secureup.app.ui.screens.ScanResultScreen
 import com.secureup.app.ui.screens.ScannerScreen
 import com.secureup.app.ui.screens.SplashScreen
+import kotlinx.coroutines.flow.collect
 
 /**
  * Constantes de ruta para la navegación de la aplicación.
@@ -35,10 +39,13 @@ object Routes {
     const val PROFILE = "profile"
 
     const val SCAN_RESULT_ARG_URL = "url"
-    const val SCAN_RESULT = "scanner/result/{$SCAN_RESULT_ARG_URL}"
+    const val SCAN_RESULT_ARG_SAVE = "saveToHistory"
+    const val SCAN_RESULT =
+        "scanner/result/{$SCAN_RESULT_ARG_URL}?$SCAN_RESULT_ARG_SAVE={$SCAN_RESULT_ARG_SAVE}"
 
     /** Codifica la URL para que las barras no rompan el patrón de ruta. */
-    fun scanResult(url: String): String = "scanner/result/${Uri.encode(url)}"
+    fun scanResult(url: String, saveToHistory: Boolean): String =
+        "scanner/result/${Uri.encode(url)}?$SCAN_RESULT_ARG_SAVE=$saveToHistory"
 }
 
 /**
@@ -53,6 +60,18 @@ object Routes {
 fun AppNavigation(
     navController: NavHostController = rememberNavController(),
 ) {
+    val sessionManager = remember { AppGraph.container.sessionManager }
+
+    // Token vencido o inválido: se limpia la sesión en el repositorio y aquí se
+    // vuelve al Login con la pila vacía. `expire()` solo emite si había sesión.
+    LaunchedEffect(sessionManager, navController) {
+        sessionManager.sessionExpired.collect {
+            navController.navigate(Routes.LOGIN) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = Routes.SPLASH,
@@ -121,7 +140,7 @@ fun AppNavigation(
         composable(Routes.SCANNER) {
             ScannerScreen(
                 onResult = { url ->
-                    navController.navigate(Routes.scanResult(url))
+                    navController.navigate(Routes.scanResult(url, saveToHistory = true))
                 },
                 onHistoryClick = {
                     navController.navigate(Routes.SCAN_HISTORY)
@@ -132,11 +151,20 @@ fun AppNavigation(
 
         composable(
             route = Routes.SCAN_RESULT,
-            arguments = listOf(navArgument(Routes.SCAN_RESULT_ARG_URL) { type = NavType.StringType }),
+            arguments = listOf(
+                navArgument(Routes.SCAN_RESULT_ARG_URL) { type = NavType.StringType },
+                navArgument(Routes.SCAN_RESULT_ARG_SAVE) {
+                    type = NavType.BoolType
+                    defaultValue = true
+                },
+            ),
         ) { backStackEntry ->
             val url = backStackEntry.arguments?.getString(Routes.SCAN_RESULT_ARG_URL).orEmpty()
+            val saveToHistory = backStackEntry.arguments
+                ?.getBoolean(Routes.SCAN_RESULT_ARG_SAVE) ?: true
             ScanResultScreen(
                 url = url,
+                saveToHistory = saveToHistory,
                 onBack = { navController.popBackStack() },
                 onScanAgain = {
                     if (!navController.popBackStack(Routes.SCANNER, inclusive = false)) {
@@ -153,7 +181,7 @@ fun AppNavigation(
             ScanHistoryScreen(
                 onBack = { navController.popBackStack() },
                 onItemClick = { url ->
-                    navController.navigate(Routes.scanResult(url))
+                    navController.navigate(Routes.scanResult(url, saveToHistory = false))
                 },
             )
         }

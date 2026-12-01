@@ -17,11 +17,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.secureup.app.R
 import com.secureup.app.domain.model.ScanVerdict
@@ -46,13 +49,21 @@ import com.secureup.app.ui.theme.Radius
 import com.secureup.app.ui.theme.SecureUPTheme
 import com.secureup.app.ui.theme.SecureUpColors
 import com.secureup.app.ui.theme.Spacing
+import com.secureup.app.viewmodel.RemoteCheckStatus
+import com.secureup.app.viewmodel.ScanResultUiState
 import com.secureup.app.viewmodel.ScanResultViewModel
+import java.util.Locale
 
 /**
  * Resultado del escaneo (Frames A09a/A09b/A09c: una sola pantalla por estado).
  *
- * Solo se ofrece abrir la URL cuando el veredicto es SAFE. Para sospechosas o
- * peligrosas se muestra el motivo y se invita a volver a escanear.
+ * El veredicto combina el análisis local con Google Safe Browsing. Solo se
+ * ofrece abrir la URL cuando el veredicto final es SAFE. La pantalla delega todo
+ * en [ScanResultContent], que no tiene estado propio y puede previsualizarse sin
+ * red ni ViewModel.
+ *
+ * @param saveToHistory `true` desde el escáner; `false` al abrir un registro del
+ *   historial, para no duplicar filas.
  */
 @Composable
 fun ScanResultScreen(
@@ -60,9 +71,28 @@ fun ScanResultScreen(
     onBack: () -> Unit,
     onScanAgain: () -> Unit,
     onHistoryClick: () -> Unit,
-    viewModel: ScanResultViewModel = viewModel(factory = ScanResultViewModel.factory(url)),
+    saveToHistory: Boolean = true,
+    viewModel: ScanResultViewModel = viewModel(
+        factory = ScanResultViewModel.factory(url = url, saveToHistory = saveToHistory),
+    ),
 ) {
-    val state = viewModel.uiState
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    ScanResultContent(
+        state = state,
+        onBack = onBack,
+        onScanAgain = onScanAgain,
+        onHistoryClick = onHistoryClick,
+    )
+}
+
+@Composable
+fun ScanResultContent(
+    state: ScanResultUiState,
+    onBack: () -> Unit,
+    onScanAgain: () -> Unit,
+    onHistoryClick: () -> Unit,
+) {
     val context = LocalContext.current
 
     Scaffold(
@@ -92,6 +122,8 @@ fun ScanResultScreen(
                 variant = badgeVariant,
             )
 
+            RemoteStatusIndicator(state = state)
+
             Text(
                 text = stringResource(id = state.verdict.titleRes()),
                 style = MaterialTheme.typography.headlineLarge,
@@ -103,6 +135,14 @@ fun ScanResultScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 color = SecureUpColors.TextSecondary,
             )
+
+            if (state.verdict == ScanVerdict.SAFE) {
+                Text(
+                    text = stringResource(id = R.string.result_safe_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SecureUpColors.TextSecondary,
+                )
+            }
 
             Column(
                 modifier = Modifier
@@ -127,21 +167,17 @@ fun ScanResultScreen(
             }
 
             if (state.reasons.isNotEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Radius.Card))
-                        .background(SecureUpColors.Surface)
-                        .padding(Spacing.L),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.M),
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.result_reasons_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = SecureUpColors.TextPrimary,
-                    )
+                ResultCard(titleRes = R.string.result_reasons_title) {
                     state.reasons.forEach { reason ->
-                        RiskReasonRow(reason)
+                        ResultRow(textRes = reason.messageRes())
+                    }
+                }
+            }
+
+            if (state.threats.isNotEmpty()) {
+                ResultCard(titleRes = R.string.result_threats_title) {
+                    state.threats.forEach { threat ->
+                        ResultRow(textRes = threat.messageRes())
                     }
                 }
             }
@@ -180,8 +216,71 @@ fun ScanResultScreen(
     }
 }
 
+/**
+ * Indicador de la verificación remota. Nunca bloquea la lectura del veredicto
+ * local: mientras consulta muestra un spinner y, si falla, un aviso ámbar.
+ */
 @Composable
-private fun RiskReasonRow(reason: UrlRiskReason) {
+private fun RemoteStatusIndicator(state: ScanResultUiState) {
+    when {
+        state.isChecking -> Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.M),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                color = SecureUpColors.Primary,
+                strokeWidth = 2.dp,
+            )
+            Text(
+                text = stringResource(id = R.string.result_checking),
+                style = MaterialTheme.typography.bodySmall,
+                color = SecureUpColors.TextSecondary,
+            )
+        }
+
+        state.remoteStatus == RemoteCheckStatus.VERIFIED -> Text(
+            text = stringResource(id = R.string.result_verified_remote),
+            style = MaterialTheme.typography.bodySmall,
+            color = SecureUpColors.Success,
+        )
+
+        state.remoteStatus == RemoteCheckStatus.RATE_LIMITED -> InfoBanner(
+            text = state.retryAfterSeconds?.let { seconds ->
+                stringResource(id = R.string.result_rate_limited, seconds)
+            } ?: stringResource(id = R.string.result_rate_limited_no_wait),
+            variant = InfoBannerVariant.Warning,
+        )
+
+        else -> InfoBanner(
+            text = stringResource(id = R.string.result_unverified_remote),
+            variant = InfoBannerVariant.Warning,
+        )
+    }
+}
+
+@Composable
+private fun ResultCard(titleRes: Int, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.Card))
+            .background(SecureUpColors.Surface)
+            .padding(Spacing.L),
+        verticalArrangement = Arrangement.spacedBy(Spacing.M),
+    ) {
+        Text(
+            text = stringResource(id = titleRes),
+            style = MaterialTheme.typography.titleLarge,
+            color = SecureUpColors.TextPrimary,
+        )
+        content()
+    }
+}
+
+@Composable
+private fun ResultRow(textRes: Int) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Spacing.M),
@@ -194,7 +293,7 @@ private fun RiskReasonRow(reason: UrlRiskReason) {
             modifier = Modifier.size(18.dp),
         )
         Text(
-            text = stringResource(id = reason.messageRes()),
+            text = stringResource(id = textRes),
             style = MaterialTheme.typography.bodySmall,
             color = SecureUpColors.TextSecondary,
         )
@@ -241,12 +340,65 @@ private fun UrlRiskReason.messageRes(): Int = when (this) {
     UrlRiskReason.LONG_URL -> R.string.result_reason_long
 }
 
-@Preview(name = "ScanResultScreen - seguro", showBackground = true)
+private fun String.messageRes(): Int = when (uppercase(Locale.US)) {
+    "MALWARE" -> R.string.result_threat_malware
+    "SOCIAL_ENGINEERING" -> R.string.result_threat_social_engineering
+    "UNWANTED_SOFTWARE" -> R.string.result_threat_unwanted_software
+    "POTENTIALLY_HARMFUL_APPLICATION" -> R.string.result_threat_potentially_harmful
+    else -> R.string.result_threat_unknown
+}
+
+@Preview(name = "ScanResultContent - seguro verificado", showBackground = true)
 @Composable
-private fun ScanResultScreenPreview() {
+private fun ScanResultSafePreview() {
     SecureUPTheme {
-        ScanResultScreen(
-            url = "https://example.com",
+        ScanResultContent(
+            state = ScanResultUiState(
+                url = "https://example.com",
+                verdict = ScanVerdict.SAFE,
+                reasons = emptyList(),
+                isChecking = false,
+                remoteStatus = RemoteCheckStatus.VERIFIED,
+            ),
+            onBack = {},
+            onScanAgain = {},
+            onHistoryClick = {},
+        )
+    }
+}
+
+@Preview(name = "ScanResultContent - peligroso con amenazas", showBackground = true)
+@Composable
+private fun ScanResultDangerousPreview() {
+    SecureUPTheme {
+        ScanResultContent(
+            state = ScanResultUiState(
+                url = "http://testsafebrowsing.appspot.com/s/malware.html",
+                verdict = ScanVerdict.DANGEROUS,
+                reasons = listOf(UrlRiskReason.NO_TLS),
+                threats = listOf("MALWARE", "SOCIAL_ENGINEERING"),
+                isChecking = false,
+                remoteStatus = RemoteCheckStatus.VERIFIED,
+            ),
+            onBack = {},
+            onScanAgain = {},
+            onHistoryClick = {},
+        )
+    }
+}
+
+@Preview(name = "ScanResultContent - sin verificación remota", showBackground = true)
+@Composable
+private fun ScanResultUnverifiedPreview() {
+    SecureUPTheme {
+        ScanResultContent(
+            state = ScanResultUiState(
+                url = "https://example.com",
+                verdict = ScanVerdict.SAFE,
+                reasons = emptyList(),
+                isChecking = false,
+                remoteStatus = RemoteCheckStatus.UNAVAILABLE,
+            ),
             onBack = {},
             onScanAgain = {},
             onHistoryClick = {},
