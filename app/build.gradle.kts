@@ -26,9 +26,15 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
         }
         release {
-            // Placeholder: se reemplaza cuando el backend tenga un dominio
-            // HTTPS público. Nunca se usa HTTP en release.
-            buildConfigField("String", "API_BASE_URL", "\"https://api.secureup.example/\"")
+            // La URL debe ser HTTPS y terminar en "/". Se configura al publicar con
+            // -Psecureup.apiBaseUrl=https://api.tudominio.com/
+            val configuredUrl = (project.findProperty("secureup.apiBaseUrl") as String?)
+                ?: "https://api.secureup.example/"
+            require(configuredUrl.startsWith("https://")) {
+                "secureup.apiBaseUrl debe usar HTTPS en release (valor actual: $configuredUrl)"
+            }
+            val baseUrl = if (configuredUrl.endsWith("/")) configuredUrl else "$configuredUrl/"
+            buildConfigField("String", "API_BASE_URL", "\"$baseUrl\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

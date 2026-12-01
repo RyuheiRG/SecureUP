@@ -157,9 +157,68 @@ class RemoteAuthRepositoryTest {
         assertEquals("EMAIL_TAKEN", (result as AuthResult.Failure).reason)
     }
 
-    private fun saltResponse(iterations: Int = 1) = SaltResponse(
+    @Test
+    fun register_whenSaltChanged_retriesOnceWithFreshSalt() = runTest {
+        api.saltResponse = Response.success(saltResponse())
+        api.queuedRegisterResponses += errorResponse(409, "SALT_CHANGED")
+        api.queuedRegisterResponses += Response.success(authResponse())
+
+        val result = repository.register(EMAIL, PASSWORD)
+
+        assertTrue(result is AuthResult.Success)
+        // Un /salt por intento: el reintento vuelve a pedir salt y re-deriva.
+        assertEquals(2, api.saltCalls)
+        assertEquals(2, api.registerCalls)
+    }
+
+    @Test
+    fun register_withSaltChangedTwice_failsWithoutLooping() = runTest {
+        api.saltResponse = Response.success(saltResponse())
+        api.queuedRegisterResponses += errorResponse(409, "SALT_CHANGED")
+        api.queuedRegisterResponses += errorResponse(409, "SALT_CHANGED")
+
+        val result = repository.register(EMAIL, PASSWORD)
+
+        assertEquals("SALT_CHANGED", (result as AuthResult.Failure).reason)
+        assertEquals(2, api.saltCalls)
+        assertEquals(2, api.registerCalls)
+    }
+
+    @Test
+    fun register_withUnsupportedKdfVersion_returnsCryptoError() = runTest {
+        api.saltResponse = Response.success(saltResponse(version = 2))
+
+        val result = repository.register(EMAIL, PASSWORD)
+
+        assertEquals("CRYPTO_ERROR", (result as AuthResult.Failure).reason)
+        assertEquals(0, api.registerCalls)
+    }
+
+    @Test
+    fun register_withIterationsAboveMaximum_returnsCryptoError() = runTest {
+        api.saltResponse = Response.success(
+            saltResponse(iterations = CryptoManager.MAX_ACCEPTED_ITERATIONS + 1)
+        )
+
+        val result = repository.register(EMAIL, PASSWORD)
+
+        assertEquals("CRYPTO_ERROR", (result as AuthResult.Failure).reason)
+        assertEquals(0, api.registerCalls)
+    }
+
+    @Test
+    fun register_withBlankToken_returnsInvalidResponse() = runTest {
+        api.saltResponse = Response.success(saltResponse())
+        api.registerResponse = Response.success(authResponse().copy(accessToken = ""))
+
+        val result = repository.register(EMAIL, PASSWORD)
+
+        assertEquals("INVALID_RESPONSE", (result as AuthResult.Failure).reason)
+    }
+
+    private fun saltResponse(iterations: Int = 1, version: Int = 1) = SaltResponse(
         salt = saltBase64,
-        kdfVersion = 1,
+        kdfVersion = version,
         kdfIterations = iterations,
     )
 
@@ -189,12 +248,17 @@ class RemoteAuthRepositoryTest {
         var registerResponse: Response<AuthResponse> = Response.success(AuthResponse())
         var saltError: IOException? = null
 
+        /** Respuestas de registro en orden; la última se repite si la cola se vacía. */
+        val queuedRegisterResponses = ArrayDeque<Response<AuthResponse>>()
+
         var loginCalls = 0
         var registerCalls = 0
+        var saltCalls = 0
         var lastLoginRequest: LoginRequest? = null
         var lastRegisterRequest: RegisterRequest? = null
 
         override suspend fun getSalt(email: String): Response<SaltResponse> {
+            saltCalls++
             saltError?.let { throw it }
             return saltResponse
         }
@@ -202,7 +266,7 @@ class RemoteAuthRepositoryTest {
         override suspend fun register(request: RegisterRequest): Response<AuthResponse> {
             registerCalls++
             lastRegisterRequest = request
-            return registerResponse
+            return queuedRegisterResponses.removeFirstOrNull() ?: registerResponse
         }
 
         override suspend fun login(request: LoginRequest): Response<AuthResponse> {
