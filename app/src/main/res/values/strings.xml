@@ -42,6 +42,13 @@
     <string name="register_submit">Crear cuenta</string>
     <string name="register_have_account">Ya tengo cuenta</string>
     <string name="register_error">Error al registrar la cuenta. Intenta de nuevo.</string>
+    <string name="register_error_email_taken">Ese correo ya tiene una cuenta. Inicia sesión o usa otro correo.</string>
+    <string name="register_error_rate_limited">Demasiados intentos de registro. Espera unos segundos y vuelve a intentar.</string>
+
+    <!-- Errores de red y servidor (auth) -->
+    <string name="login_error_rate_limited">Demasiados intentos. Espera unos segundos y vuelve a intentar.</string>
+    <string name="auth_error_network">No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.</string>
+    <string name="auth_error_server">El servicio no está disponible ahora. Intenta más tarde.</string>
 
     <!-- Mensajes de validación de autenticación -->
     <string name="auth_error_email_required_login">Ingresa tu correo electrónico</string>
@@ -133,6 +140,18 @@
     <string name="result_reason_user_info">La URL incluye un usuario antes del dominio real.</string>
     <string name="result_reason_shortener">Usa un acortador que oculta el destino final.</string>
     <string name="result_reason_long">La URL es inusualmente larga.</string>
+    <string name="result_checking">Verificando con Google Safe Browsing…</string>
+    <string name="result_verified_remote">Verificado con Google Safe Browsing</string>
+    <string name="result_unverified_remote">No se pudo verificar en línea; se muestra el análisis local.</string>
+    <string name="result_rate_limited">Se alcanzó el límite de consultas. Intenta de nuevo en %1$d segundos.</string>
+    <string name="result_rate_limited_no_wait">Se alcanzó el límite de consultas. Intenta de nuevo más tarde.</string>
+    <string name="result_safe_note">«Sin amenazas conocidas» no significa que el sitio esté verificado: comprueba siempre el dominio.</string>
+    <string name="result_threats_title">Amenazas detectadas</string>
+    <string name="result_threat_malware">Software malicioso (malware).</string>
+    <string name="result_threat_social_engineering">Ingeniería social o phishing.</string>
+    <string name="result_threat_unwanted_software">Software no deseado.</string>
+    <string name="result_threat_potentially_harmful">Aplicación potencialmente dañina.</string>
+    <string name="result_threat_unknown">Amenaza desconocida.</string>
 
     <!-- Historial de escaneos -->
     <string name="history_title">Historial de escaneos</string>

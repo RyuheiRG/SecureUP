@@ -20,12 +20,26 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Emulador -> backend local en Docker. La excepción de tráfico en claro
+            // vive solo en src/debug/res/xml/network_security_config.xml.
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // La URL debe ser HTTPS y terminar en "/". Se configura al publicar con
+            // -Psecureup.apiBaseUrl=https://api.tudominio.com/
+            val configuredUrl = (project.findProperty("secureup.apiBaseUrl") as String?)
+                ?: "https://api.secureup.example/"
+            require(configuredUrl.startsWith("https://")) {
+                "secureup.apiBaseUrl debe usar HTTPS en release (valor actual: $configuredUrl)"
+            }
+            val baseUrl = if (configuredUrl.endsWith("/")) configuredUrl else "$configuredUrl/"
+            buildConfigField("String", "API_BASE_URL", "\"$baseUrl\"")
         }
     }
     compileOptions {
@@ -65,6 +79,7 @@ dependencies {
 
     implementation(libs.retrofit)
     implementation(libs.retrofit.scalars)
+    implementation(libs.retrofit.gson)
 
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)

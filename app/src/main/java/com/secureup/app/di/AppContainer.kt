@@ -1,16 +1,20 @@
 package com.secureup.app.di
 
 import android.content.Context
+import com.secureup.app.BuildConfig
+import com.secureup.app.data.crypto.CryptoManager
 import com.secureup.app.data.export.ScanHistoryPdfWriter
 import com.secureup.app.data.local.SecureUpDatabase
 import com.secureup.app.data.remote.NetworkModule
-import com.secureup.app.data.repository.FakeAuthRepository
 import com.secureup.app.data.repository.HibpBreachRepository
+import com.secureup.app.data.repository.RemoteAuthRepository
+import com.secureup.app.data.repository.RemoteQrCheckRepository
 import com.secureup.app.data.repository.RoomScanHistoryRepository
 import com.secureup.app.data.repository.SessionManager
 import com.secureup.app.data.scanner.QrCodeReader
 import com.secureup.app.domain.repository.AuthRepository
 import com.secureup.app.domain.repository.BreachRepository
+import com.secureup.app.domain.repository.QrCheckRepository
 import com.secureup.app.domain.repository.ScanHistoryRepository
 
 /**
@@ -24,7 +28,24 @@ class AppContainer(context: Context) {
 
     val sessionManager = SessionManager()
 
-    val authRepository: AuthRepository = FakeAuthRepository()
+    /** Deriva `authHash` y `vaultKey` del cliente; nunca sale del dispositivo. */
+    val cryptoManager = CryptoManager()
+
+    private val secureUpApi = NetworkModule.createSecureUpApi(
+        baseUrl = BuildConfig.API_BASE_URL,
+        sessionManager = sessionManager,
+    )
+
+    val authRepository: AuthRepository = RemoteAuthRepository(
+        api = secureUpApi,
+        cryptoManager = cryptoManager,
+        sessionManager = sessionManager,
+    )
+
+    val qrCheckRepository: QrCheckRepository = RemoteQrCheckRepository(
+        api = secureUpApi,
+        sessionManager = sessionManager,
+    )
 
     val breachRepository: BreachRepository =
         HibpBreachRepository(api = NetworkModule.createHibpApi())

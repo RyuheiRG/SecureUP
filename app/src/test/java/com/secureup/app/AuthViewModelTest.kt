@@ -1,10 +1,14 @@
 package com.secureup.app
 
 import com.secureup.app.data.repository.SessionManager
+import com.secureup.app.domain.model.AuthSession
 import com.secureup.app.domain.model.User
+import com.secureup.app.domain.repository.AuthError
 import com.secureup.app.domain.repository.AuthRepository
 import com.secureup.app.domain.repository.AuthResult
 import com.secureup.app.viewmodel.AuthViewModel
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -71,7 +75,7 @@ class AuthViewModelTest {
 
     @Test
     fun login_withRepositoryFailure_showsGenericMessage_andClearsPassword() = runTest(dispatcher) {
-        repository.loginResult = AuthResult.Failure("motivo interno que no debe mostrarse")
+        repository.loginResult = AuthResult.Failure(AuthError.INVALID_CREDENTIALS)
         viewModel.onLoginEmailChanged("usuario@correo.com")
         viewModel.onLoginPasswordChanged("contrasenaSegura123")
 
@@ -122,10 +126,8 @@ class AuthViewModelTest {
      */
     private class RecordingAuthRepository : AuthRepository {
 
-        var loginResult: AuthResult =
-            AuthResult.Success(User(id = "user-id", email = "usuario@correo.com"))
-        var registerResult: AuthResult =
-            AuthResult.Success(User(id = "user-id", email = "usuario@correo.com"))
+        var loginResult: AuthResult = AuthResult.Success(session())
+        var registerResult: AuthResult = AuthResult.Success(session())
 
         var loginCalls = 0
         var registerCalls = 0
@@ -142,6 +144,18 @@ class AuthViewModelTest {
             registerCalls++
             lastRegisterEmail = email
             return registerResult
+        }
+
+        private companion object {
+            fun session(): AuthSession = AuthSession(
+                user = User(id = "user-id", email = "usuario@correo.com"),
+                accessToken = "test-token",
+                expiresAtEpochMillis = Long.MAX_VALUE,
+                vaultKey = fakeVaultKey(),
+            )
+
+            fun fakeVaultKey(): SecretKey =
+                SecretKeySpec(ByteArray(32), "AES")
         }
     }
 }

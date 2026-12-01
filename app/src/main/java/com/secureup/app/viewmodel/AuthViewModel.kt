@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.secureup.app.R
 import com.secureup.app.data.repository.SessionManager
 import com.secureup.app.di.AppGraph
+import com.secureup.app.domain.repository.AuthError
 import com.secureup.app.domain.repository.AuthRepository
 import com.secureup.app.domain.repository.AuthResult
 import kotlinx.coroutines.CoroutineDispatcher
@@ -123,7 +124,7 @@ class AuthViewModel(
             val result = authRepository.login(validation.sanitizedEmail, currentState.password)
             when (result) {
                 is AuthResult.Success -> {
-                    sessionManager.signIn(result.user)
+                    sessionManager.signIn(result.session)
                     _loginUiState.update {
                         it.copy(
                             password = "", // Limpieza de contraseña
@@ -137,7 +138,7 @@ class AuthViewModel(
                         it.copy(
                             password = "", // Limpieza de contraseña por seguridad
                             isLoading = false,
-                            generalErrorRes = R.string.login_error,
+                            generalErrorRes = result.error.loginMessageRes(),
                         )
                     }
                 }
@@ -210,7 +211,7 @@ class AuthViewModel(
             val result = authRepository.register(validation.sanitizedEmail, currentState.masterPassword)
             when (result) {
                 is AuthResult.Success -> {
-                    sessionManager.signIn(result.user)
+                    sessionManager.signIn(result.session)
                     _registerUiState.update {
                         it.copy(
                             masterPassword = "", // Limpieza de contraseña
@@ -226,7 +227,7 @@ class AuthViewModel(
                             masterPassword = "", // Limpieza de contraseña
                             confirmMasterPassword = "", // Limpieza de contraseña
                             isLoading = false,
-                            generalErrorRes = R.string.register_error,
+                            generalErrorRes = result.error.registerMessageRes(),
                         )
                     }
                 }
@@ -246,4 +247,27 @@ class AuthViewModel(
             return AuthViewModel(repository, sessionManager) as T
         }
     }
+}
+
+/**
+ * Login: credenciales incorrectas siempre con el mensaje genérico. Los demás
+ * errores (red, límite, servidor) sí pueden explicarse sin revelar nada.
+ */
+@StringRes
+private fun AuthError.loginMessageRes(): Int = when (this) {
+    AuthError.RATE_LIMITED -> R.string.login_error_rate_limited
+    AuthError.NETWORK -> R.string.auth_error_network
+    AuthError.SERVER -> R.string.auth_error_server
+    // INVALID_CREDENTIALS, VALIDATION y UNKNOWN no distinguen correo inexistente
+    // de contraseña incorrecta.
+    else -> R.string.login_error
+}
+
+@StringRes
+private fun AuthError.registerMessageRes(): Int = when (this) {
+    AuthError.EMAIL_TAKEN -> R.string.register_error_email_taken
+    AuthError.RATE_LIMITED -> R.string.register_error_rate_limited
+    AuthError.NETWORK -> R.string.auth_error_network
+    AuthError.SERVER -> R.string.auth_error_server
+    else -> R.string.register_error
 }

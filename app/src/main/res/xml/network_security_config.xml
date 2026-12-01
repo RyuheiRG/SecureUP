@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Configuración de red del build release (y de cualquier build que no sea debug).
+    Todo el tráfico debe ir por HTTPS: el backend no se consume por HTTP en producción.
+    El archivo de src/debug/res/xml/ sobreescribe este y permite 10.0.2.2 solo en debug.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
