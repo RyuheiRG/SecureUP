@@ -1,12 +1,11 @@
 package com.secureup.app.data.repository
 
-import com.google.gson.Gson
 import com.google.gson.JsonParseException
 import com.secureup.app.data.crypto.CryptoException
 import com.secureup.app.data.crypto.CryptoManager
 import com.secureup.app.data.crypto.DerivedKeys
 import com.secureup.app.data.crypto.KdfParams
-import com.secureup.app.data.remote.ApiErrorResponse
+import com.secureup.app.data.remote.ApiErrors
 import com.secureup.app.data.remote.AuthApi
 import com.secureup.app.data.remote.AuthResponse
 import com.secureup.app.data.remote.LoginRequest
@@ -38,7 +37,6 @@ class RemoteAuthRepository(
     private val api: AuthApi,
     private val cryptoManager: CryptoManager = CryptoManager(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val gson: Gson = Gson(),
 ) : AuthRepository {
 
     override suspend fun login(email: String, password: String): AuthResult =
@@ -65,33 +63,46 @@ class RemoteAuthRepository(
 
     override suspend fun register(email: String, password: String): AuthResult =
         withContext(ioDispatcher) {
-            val salt = when (val result = fetchSalt(email)) {
-                is SaltResult.Failed -> return@withContext AuthResult.Failure(result.reason)
-                is SaltResult.Ready -> result
+            val result = registerOnce(email, password)
+
+            // El servidor pudo rotar el salt entre `/salt` y `/register` (o el
+            // alta la creó y el salt cambió). Se repite el flujo **una sola vez**
+            // con el salt nuevo; un segundo SALT_CHANGED se devuelve tal cual.
+            if (result is AuthResult.Failure && result.reason == SALT_CHANGED) {
+                registerOnce(email, password)
+            } else {
+                result
             }
-
-            val keys = deriveKeys(password, salt.salt, salt.params)
-                ?: return@withContext AuthResult.Failure(CRYPTO_ERROR)
-
-            val authHash = encodeAndClear(keys.authHash)
-            val response = try {
-                api.register(
-                    RegisterRequest(
-                        email = email,
-                        authHash = authHash,
-                        kdfSalt = Base64.getEncoder().encodeToString(salt.salt),
-                        kdfVersion = salt.params.version,
-                        kdfIterations = salt.params.iterations,
-                    )
-                )
-            } catch (e: IOException) {
-                return@withContext AuthResult.Failure(NETWORK_ERROR)
-            } catch (e: JsonParseException) {
-                return@withContext AuthResult.Failure(INVALID_RESPONSE)
-            }
-
-            toAuthResult(response, keys.vaultKey)
         }
+
+    private suspend fun registerOnce(email: String, password: String): AuthResult {
+        val salt = when (val result = fetchSalt(email)) {
+            is SaltResult.Failed -> return AuthResult.Failure(result.reason)
+            is SaltResult.Ready -> result
+        }
+
+        val keys = deriveKeys(password, salt.salt, salt.params)
+            ?: return AuthResult.Failure(CRYPTO_ERROR)
+
+        val authHash = encodeAndClear(keys.authHash)
+        val response = try {
+            api.register(
+                RegisterRequest(
+                    email = email,
+                    authHash = authHash,
+                    kdfSalt = Base64.getEncoder().encodeToString(salt.salt),
+                    kdfVersion = salt.params.version,
+                    kdfIterations = salt.params.iterations,
+                )
+            )
+        } catch (e: IOException) {
+            return AuthResult.Failure(NETWORK_ERROR)
+        } catch (e: JsonParseException) {
+            return AuthResult.Failure(INVALID_RESPONSE)
+        }
+
+        return toAuthResult(response, keys.vaultKey)
+    }
 
     /**
      * Pide el salt y valida que el cuerpo tenga los tres campos y que el salt
@@ -107,7 +118,7 @@ class RemoteAuthRepository(
         }
 
         if (!response.isSuccessful) {
-            return SaltResult.Failed(errorCode(response) ?: httpError(response.code()))
+            return SaltResult.Failed(ApiErrors.code(response) ?: httpError(response.code()))
         }
 
         val body = response.body() ?: return SaltResult.Failed(INVALID_RESPONSE)
@@ -165,7 +176,7 @@ class RemoteAuthRepository(
      */
     private fun toAuthResult(response: Response<AuthResponse>, vaultKey: SecretKey): AuthResult {
         if (!response.isSuccessful) {
-            return AuthResult.Failure(errorCode(response) ?: httpError(response.code()))
+            return AuthResult.Failure(ApiErrors.code(response) ?: httpError(response.code()))
         }
 
         val body = response.body() ?: return AuthResult.Failure(INVALID_RESPONSE)
@@ -194,31 +205,6 @@ class RemoteAuthRepository(
         )
     }
 
-    /**
-     * Lee solo `error.code` del cuerpo de error. Nunca se guarda ni se muestra
-     * `error.message`: puede contener detalles internos del servidor.
-     */
-    private fun errorCode(response: Response<*>): String? {
-        val errorBody = response.errorBody() ?: return null
-        return try {
-            val text = errorBody.string()
-            if (text.isBlank()) {
-                null
-            } else {
-                gson.fromJson(text, ApiErrorResponse::class.java)
-                    ?.error
-                    ?.code
-                    ?.takeIf { it.isNotBlank() }
-            }
-        } catch (e: IOException) {
-            null
-        } catch (e: JsonParseException) {
-            null
-        } finally {
-            errorBody.close()
-        }
-    }
-
     /** Código estable cuando el backend no devuelve un JSON de error válido. */
     private fun httpError(statusCode: Int): String = when {
         statusCode == 400 -> VALIDATION_ERROR
@@ -244,5 +230,6 @@ class RemoteAuthRepository(
         const val RATE_LIMITED = "RATE_LIMITED"
         const val SERVER_ERROR = "SERVER_ERROR"
         const val HTTP_ERROR = "HTTP_ERROR"
+        const val SALT_CHANGED = "SALT_CHANGED"
     }
 }

@@ -3,6 +3,10 @@ package com.secureup.app
 import com.secureup.app.data.repository.SessionManager
 import com.secureup.app.domain.model.User
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -40,5 +44,39 @@ class SessionManagerTest {
         assertNull(session.accessToken)
         assertNull(session.vaultKey)
         assertEquals(0L, session.tokenExpiresAtMillis)
+    }
+
+    @Test
+    fun expire_clearsSessionAndNotifiesNavigation() = runTest {
+        val session = SessionManager()
+        session.signIn(user, "jwt-test", vaultKey, 1_800L)
+        var notifications = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.sessionExpired.collect { notifications++ }
+        }
+
+        session.expire()
+        advanceUntilIdle()
+
+        assertEquals(1, notifications)
+        assertFalse(session.isAuthenticated)
+        assertNull(session.currentUser.value)
+        assertNull(session.accessToken)
+        assertNull(session.vaultKey)
+    }
+
+    @Test
+    fun expire_withoutSession_doesNotNotifyNorFail() = runTest {
+        val session = SessionManager()
+        var notifications = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.sessionExpired.collect { notifications++ }
+        }
+
+        session.expire()
+        advanceUntilIdle()
+
+        assertEquals(0, notifications)
+        assertFalse(session.isAuthenticated)
     }
 }

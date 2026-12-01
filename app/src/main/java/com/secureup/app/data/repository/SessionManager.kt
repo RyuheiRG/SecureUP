@@ -2,8 +2,11 @@ package com.secureup.app.data.repository
 
 import com.secureup.app.domain.model.User
 import javax.crypto.SecretKey
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
@@ -33,6 +36,13 @@ class SessionManager {
     var tokenExpiresAtMillis: Long = 0L
         private set
 
+    /**
+     * Emite cuando el backend rechaza el token. La navegación escucha este flujo
+     * para volver al Login limpiando la pila.
+     */
+    private val _sessionExpired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val sessionExpired: SharedFlow<Unit> = _sessionExpired.asSharedFlow()
+
     val isAuthenticated: Boolean
         get() = _currentUser.value != null
 
@@ -57,5 +67,15 @@ class SessionManager {
         vaultKey = null
         tokenExpiresAtMillis = 0L
         _currentUser.value = null
+    }
+
+    /**
+     * Limpia la sesión y avisa a la navegación **solo** si había una activa.
+     * Así un 401 repetido no dispara varias navegaciones al Login.
+     */
+    fun expire() {
+        if (_currentUser.value == null) return
+        signOut()
+        _sessionExpired.tryEmit(Unit)
     }
 }

@@ -1,22 +1,20 @@
 package com.secureup.app
 
-import com.secureup.app.domain.model.ScanRecord
-import com.secureup.app.domain.repository.ScanHistoryRepository
 import com.secureup.app.viewmodel.ScannerViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * Regresión: un solo escaneo guardaba varias filas en el historial porque la
+ * Regresión: un solo escaneo navegaba varias veces al resultado porque la
  * cámara entrega el mismo QR en fotogramas consecutivos, incluso después de
- * navegar al resultado.
+ * navegar. El escáner solo analiza y navega; el historial lo guarda
+ * `ScanResultViewModel`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScannerViewModelTest {
@@ -26,11 +24,9 @@ class ScannerViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(dispatcher)
 
-    private val repository = RecordingScanHistoryRepository()
     private var nowMillis = 0L
 
     private val viewModel = ScannerViewModel(
-        scanHistoryRepository = repository,
         qrImageReader = { null },
         ioDispatcher = dispatcher,
         analysisDispatcher = dispatcher,
@@ -38,16 +34,16 @@ class ScannerViewModelTest {
     )
 
     @Test
-    fun duplicateDetectionsWhileAnalyzing_saveOnlyOnce() = runTest(dispatcher) {
+    fun duplicateDetectionsWhileAnalyzing_navigateOnlyOnce() = runTest(dispatcher) {
         viewModel.onQrDetected(URL)
         viewModel.onQrDetected(URL)
         advanceUntilIdle()
 
-        assertEquals(1, repository.records.size)
+        assertEquals(URL, viewModel.uiState.value.detectedUrl)
     }
 
     @Test
-    fun sameQrRightAfterDetectionIsConsumed_doesNotSaveAgain() = runTest(dispatcher) {
+    fun sameQrRightAfterDetectionIsConsumed_doesNotNavigateAgain() = runTest(dispatcher) {
         viewModel.onQrDetected(URL)
         advanceUntilIdle()
         viewModel.consumeDetection()
@@ -56,11 +52,11 @@ class ScannerViewModelTest {
         viewModel.onQrDetected(URL)
         advanceUntilIdle()
 
-        assertEquals(1, repository.records.size)
+        assertNull(viewModel.uiState.value.detectedUrl)
     }
 
     @Test
-    fun differentQrAfterDetectionIsConsumed_savesAgain() = runTest(dispatcher) {
+    fun differentQrAfterDetectionIsConsumed_navigatesAgain() = runTest(dispatcher) {
         viewModel.onQrDetected(URL)
         advanceUntilIdle()
         viewModel.consumeDetection()
@@ -68,11 +64,11 @@ class ScannerViewModelTest {
         viewModel.onQrDetected("https://otro.example")
         advanceUntilIdle()
 
-        assertEquals(2, repository.records.size)
+        assertEquals("https://otro.example", viewModel.uiState.value.detectedUrl)
     }
 
     @Test
-    fun sameQrAfterDedupeWindow_savesAgain() = runTest(dispatcher) {
+    fun sameQrAfterDedupeWindow_navigatesAgain() = runTest(dispatcher) {
         viewModel.onQrDetected(URL)
         advanceUntilIdle()
         viewModel.consumeDetection()
@@ -81,22 +77,7 @@ class ScannerViewModelTest {
         viewModel.onQrDetected(URL)
         advanceUntilIdle()
 
-        assertEquals(2, repository.records.size)
-    }
-
-    private class RecordingScanHistoryRepository : ScanHistoryRepository {
-        val records = mutableListOf<ScanRecord>()
-
-        override fun observeAll(): Flow<List<ScanRecord>> = flowOf(records)
-
-        override suspend fun add(record: ScanRecord): Long {
-            records += record
-            return records.size.toLong()
-        }
-
-        override suspend fun clear() {
-            records.clear()
-        }
+        assertEquals(URL, viewModel.uiState.value.detectedUrl)
     }
 
     private companion object {
