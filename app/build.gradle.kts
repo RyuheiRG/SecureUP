@@ -1,8 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+/**
+ * Configuración local de desarrollo que no se sube al repositorio.
+ * `local.properties` ya está en `.gitignore`; aquí solo se leen claves
+ * opcionales (nunca se imprimen).
+ */
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.reader().use { load(it) }
 }
 
 android {
@@ -21,9 +33,18 @@ android {
 
     buildTypes {
         debug {
-            // Emulador Android -> backend local de Docker. En un dispositivo
-            // físico hay que usar la IP LAN de la computadora.
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+            // Por defecto, emulador -> backend de Docker en el host (10.0.2.2).
+            // Teléfono físico: `adb reverse tcp:8080 tcp:8080` y definir
+            // secureup.debugApiBaseUrl=http://127.0.0.1:8080/ en local.properties
+            // (o pasarla con -Psecureup.debugApiBaseUrl=...).
+            val configuredUrl = (project.findProperty("secureup.debugApiBaseUrl") as String?)
+                ?: localProperties.getProperty("secureup.debugApiBaseUrl")
+                ?: "http://10.0.2.2:8080/"
+            require(configuredUrl.startsWith("http://") || configuredUrl.startsWith("https://")) {
+                "secureup.debugApiBaseUrl debe empezar por http:// o https:// (valor actual: $configuredUrl)"
+            }
+            val baseUrl = if (configuredUrl.endsWith("/")) configuredUrl else "$configuredUrl/"
+            buildConfigField("String", "API_BASE_URL", "\"$baseUrl\"")
         }
         release {
             // La URL debe ser HTTPS y terminar en "/". Se configura al publicar con
