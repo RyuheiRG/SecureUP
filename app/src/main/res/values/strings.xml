@@ -29,6 +29,11 @@
     <string name="login_footer">Verificamos tu identidad para proteger tu información</string>
     <string name="login_error">Credenciales incorrectas. Intenta de nuevo.</string>
 
+    <!-- Errores de auth que el usuario puede resolver o esperar -->
+    <string name="auth_error_network">No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="auth_error_rate_limited">Demasiados intentos. Espera unos minutos e inténtalo de nuevo.</string>
+    <string name="auth_error_server">El servidor no está disponible. Inténtalo de nuevo en unos minutos.</string>
+
     <!-- Registro (auth01-registro) -->
     <string name="register_title">Crear cuenta</string>
     <string name="register_subtitle">Registra tu cuenta y configura tu acceso de seguridad principal.</string>

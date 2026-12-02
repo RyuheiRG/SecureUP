@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Pruebas del AuthViewModel: validación, estado de carga, mensajes genéricos y
+ * Pruebas del AuthViewModel: validación, estado de carga, mensajes de error y
  * limpieza de contraseñas. El repositorio está doblado (se registra si se llamó).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,6 +85,50 @@ class AuthViewModelTest {
         val state = viewModel.loginUiState.value
         assertEquals(R.string.login_error, state.generalErrorRes)
         assertEquals("", state.password)
+        assertFalse(state.isAuthenticated)
+    }
+
+    @Test
+    fun login_withNetworkFailure_showsConnectionMessage() = runTest(dispatcher) {
+        repository.loginResult = AuthResult.Failure("NETWORK")
+        viewModel.onLoginEmailChanged("usuario@correo.com")
+        viewModel.onLoginPasswordChanged("contrasenaSegura123")
+
+        viewModel.login()
+        advanceUntilIdle()
+
+        val state = viewModel.loginUiState.value
+        assertEquals(R.string.auth_error_network, state.generalErrorRes)
+        assertEquals("", state.password)
+        assertFalse(state.isAuthenticated)
+    }
+
+    @Test
+    fun login_withRateLimited_showsRetryLaterMessage() = runTest(dispatcher) {
+        repository.loginResult = AuthResult.Failure("RATE_LIMITED")
+        viewModel.onLoginEmailChanged("usuario@correo.com")
+        viewModel.onLoginPasswordChanged("contrasenaSegura123")
+
+        viewModel.login()
+        advanceUntilIdle()
+
+        assertEquals(R.string.auth_error_rate_limited, viewModel.loginUiState.value.generalErrorRes)
+    }
+
+    @Test
+    fun register_withServerError_showsServerMessage_andClearsPasswords() = runTest(dispatcher) {
+        repository.registerResult = AuthResult.Failure("SERVER_ERROR")
+        viewModel.onRegisterEmailChanged("usuario@correo.com")
+        viewModel.onRegisterMasterPasswordChanged("contrasenaSegura123")
+        viewModel.onRegisterConfirmPasswordChanged("contrasenaSegura123")
+
+        viewModel.register()
+        advanceUntilIdle()
+
+        val state = viewModel.registerUiState.value
+        assertEquals(R.string.auth_error_server, state.generalErrorRes)
+        assertEquals("", state.masterPassword)
+        assertEquals("", state.confirmMasterPassword)
         assertFalse(state.isAuthenticated)
     }
 

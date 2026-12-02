@@ -142,7 +142,7 @@ class AuthViewModel(
                         it.copy(
                             password = "", // Limpieza de contraseña por seguridad
                             isLoading = false,
-                            generalErrorRes = R.string.login_error,
+                            generalErrorRes = result.errorRes(fallback = R.string.login_error),
                         )
                     }
                 }
@@ -236,12 +236,27 @@ class AuthViewModel(
                             masterPassword = "", // Limpieza de contraseña
                             confirmMasterPassword = "", // Limpieza de contraseña
                             isLoading = false,
-                            generalErrorRes = R.string.register_error,
+                            generalErrorRes = result.errorRes(fallback = R.string.register_error),
                         )
                     }
                 }
             }
         }
+    }
+
+    /**
+     * Traduce el código interno del repositorio a un mensaje para la pantalla.
+     *
+     * Solo se distinguen los fallos que el usuario puede resolver o esperar
+     * (sin conexión, límite de intentos, servidor caído). Cualquier otro motivo
+     * usa el mensaje genérico: el detalle del backend nunca se muestra y un
+     * fallo de credenciales no debe permitir enumerar cuentas.
+     */
+    private fun AuthResult.Failure.errorRes(@StringRes fallback: Int): Int = when (reason) {
+        NETWORK_ERROR -> R.string.auth_error_network
+        RATE_LIMITED -> R.string.auth_error_rate_limited
+        SERVER_ERROR -> R.string.auth_error_server
+        else -> fallback
     }
 
     /**
@@ -255,5 +270,15 @@ class AuthViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return AuthViewModel(repository, sessionManager) as T
         }
+    }
+
+    private companion object {
+        /**
+         * Códigos estables de `AuthResult.Failure` que define
+         * `RemoteAuthRepository`. Se comparan aquí para elegir el mensaje.
+         */
+        const val NETWORK_ERROR = "NETWORK"
+        const val RATE_LIMITED = "RATE_LIMITED"
+        const val SERVER_ERROR = "SERVER_ERROR"
     }
 }
