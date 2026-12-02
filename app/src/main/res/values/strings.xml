@@ -164,6 +164,23 @@
     <string name="history_clear_dialog_text">Se eliminarán todos los escaneos guardados en este dispositivo. Esta acción no se puede deshacer.</string>
     <string name="history_clear_confirm">Borrar</string>
 
+    <!-- PDF del historial -->
+    <string name="pdf_brand">SecureUP</string>
+    <string name="pdf_title">Historial de escaneos QR</string>
+    <string name="pdf_generated_at">Generado el %1$s</string>
+    <string name="pdf_summary_total">Escaneos</string>
+    <string name="pdf_summary_safe">Seguros</string>
+    <string name="pdf_summary_suspicious">Sospechosos</string>
+    <string name="pdf_summary_dangerous">Peligrosos</string>
+    <string name="pdf_column_index">#</string>
+    <string name="pdf_column_url">URL</string>
+    <string name="pdf_column_verdict">Veredicto</string>
+    <string name="pdf_column_date">Fecha</string>
+    <string name="pdf_page">Página %1$d de %2$d</string>
+    <string name="pdf_footer">SecureUP · Historial de escaneos QR</string>
+    <string name="pdf_empty_title">Todavía no hay escaneos registrados</string>
+    <string name="pdf_empty_body">Los códigos QR que escanees aparecerán aquí, con su veredicto y la fecha.</string>
+
     <!-- Perfil -->
     <string name="profile_title">Perfil</string>
     <string name="profile_no_session">Sesión no iniciada</string>
