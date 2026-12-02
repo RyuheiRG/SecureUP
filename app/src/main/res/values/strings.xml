@@ -170,8 +170,8 @@
     <string name="profile_version">SecureUP %1$s</string>
     <string name="profile_privacy_title">Tus datos, en tu dispositivo</string>
     <string name="profile_privacy_body">El historial de escaneos se guarda en una base de datos local. SecureUP no envía tus contraseñas ni tus imágenes a ningún servidor.</string>
-    <string name="profile_coming_soon_title">Próximamente</string>
-    <string name="profile_coming_soon_body">La bóveda de contraseñas y el cambio de contraseña maestra llegarán en la versión 26.3.1.</string>
+    <string name="profile_coming_soon_title">Alcance de esta versión</string>
+    <string name="profile_coming_soon_body">La bóveda de contraseñas y el cambio de contraseña maestra no forman parte de esta entrega.</string>
     <string name="profile_logout_button">Cerrar sesión</string>
     <string name="profile_logout_dialog_title">¿Cerrar sesión?</string>
     <string name="profile_logout_dialog_text">Se borrarán de la memoria la sesión y las claves derivadas. El historial guardado en este dispositivo se conserva.</string>
