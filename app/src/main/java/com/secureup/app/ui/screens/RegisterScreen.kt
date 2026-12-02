@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.secureup.app.R
 import com.secureup.app.ui.components.InfoBanner
 import com.secureup.app.ui.components.InfoBannerVariant
+import com.secureup.app.ui.components.SecureScreen
 import com.secureup.app.ui.components.SecureUpButton
 import com.secureup.app.ui.components.SecureUpButtonVariant
 import com.secureup.app.ui.components.SecureUpTextField
@@ -52,6 +53,9 @@ fun RegisterScreen(
     onAuthenticated: () -> Unit = {},
 ) {
     val uiState by viewModel.registerUiState.collectAsStateWithLifecycle()
+
+    // La contraseña maestra se escribe en esta pantalla: nada de capturas.
+    SecureScreen()
 
     // Igual que en Login: la navegación sale de la pantalla, no del ViewModel.
     LaunchedEffect(uiState.isAuthenticated) {
