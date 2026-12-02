@@ -61,7 +61,7 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack
 
 - Entidad `ScanHistoryEntity` en Room (versión 2, esquema exportado en `app/schemas/`).
 - **Historial por cuenta:** cada fila guarda el UUID del usuario de la sesión y todas las consultas filtran por él. Dos personas que inicien sesión en el mismo teléfono no ven los escaneos de la otra. La migración v1→v2 descarta los registros anteriores porque no tenían dueño conocido.
-- Exportación a PDF con `PdfDocument` y el selector de documentos del sistema (SAF), sin permisos de almacenamiento. El documento usa la tipografía Inter de la app, cabecera de marca, tarjetas de resumen por veredicto, tabla con filas alternas y píldoras de color, y pie «Página X de Y». La geometría y la paginación están en `PdfLayout`, con pruebas unitarias; `ScanHistoryPdfWriterDeviceTest` comprueba en dispositivo que el PDF abre y que cada página tiene contenido.
+- Exportación a PDF con `PdfDocument` y el selector de documentos del sistema (SAF), sin permisos de almacenamiento. El documento usa la tipografía Inter de la app, cabecera de marca, tarjetas de resumen por veredicto, tabla con filas alternas y píldoras de color, y pie «Página X de Y». La geometría y la paginación están en `PdfLayout`, con pruebas unitarias; `ScanHistoryPdfWriterDeviceTest` comprueba en dispositivo que el PDF abre y que cada página tiene contenido. Ejemplo del resultado: [`docs/pdf-historial-ejemplo.png`](docs/pdf-historial-ejemplo.png).
 - Borrado completo con diálogo de confirmación; solo borra los registros de la cuenta activa.
 
 ### Inicio y perfil
