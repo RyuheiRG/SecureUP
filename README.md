@@ -59,13 +59,14 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack
 
 ### Historial y PDF
 
-- Entidad `ScanHistoryEntity` en Room (versión 1, esquema exportado en `app/schemas/`).
+- Entidad `ScanHistoryEntity` en Room (versión 2, esquema exportado en `app/schemas/`).
+- **Historial por cuenta:** cada fila guarda el UUID del usuario de la sesión y todas las consultas filtran por él. Dos personas que inicien sesión en el mismo teléfono no ven los escaneos de la otra. La migración v1→v2 descarta los registros anteriores porque no tenían dueño conocido.
 - Exportación a PDF con `PdfDocument` y el selector de documentos del sistema (SAF), sin permisos de almacenamiento.
-- Borrado completo con diálogo de confirmación.
+- Borrado completo con diálogo de confirmación; solo borra los registros de la cuenta activa.
 
 ### Inicio y perfil
 
-- `HomeViewModel` observa Room y calcula el score: `100 − 30 × peligrosas − 10 × sospechosas`, acotado a 0–100.
+- `HomeViewModel` observa Room y calcula el score de la cuenta activa: `100 − 30 × peligrosas − 10 × sospechosas`, acotado a 0–100.
 - Perfil muestra el correo de la sesión, la versión y permite cerrar sesión.
 
 ## Stack
@@ -128,6 +129,7 @@ com.secureup.app/
 - `android:allowBackup="false"`, un solo componente exportado (el launcher), permisos mínimos (`INTERNET`, `CAMERA` en tiempo de ejecución) y `usesCleartextTraffic="false"`.
 - Sin logs de contraseñas, hashes, tokens ni contenido de peticiones.
 - `FLAG_SECURE` en las pantallas donde se escribe una contraseña (login, registro y verificador de brechas): no se pueden capturar ni grabar (`ui/components/SecureScreen.kt`).
+- El historial de escaneos está separado por cuenta: el `userId` sale de la sesión y el repositorio es el único que lo conoce, así la UI nunca puede pedir los datos de otro usuario.
 - URLs de QR tratadas como no confiables: se muestra siempre la URL completa y nunca se abre automáticamente.
 
 ## Compilar y probar
