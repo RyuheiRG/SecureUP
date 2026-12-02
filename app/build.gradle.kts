@@ -17,6 +17,20 @@ val localProperties = Properties().apply {
     if (file.exists()) file.reader().use { load(it) }
 }
 
+/**
+ * Credenciales de la keystore de release. Viven en `local.properties`
+ * (ignorado por git) y nunca se imprimen. Si faltan, `assembleDebug` y las
+ * pruebas siguen funcionando; `assembleRelease` produce un APK sin firmar.
+ */
+val releaseStoreFile = localProperties.getProperty("secureup.storeFile")
+val releaseStorePassword = localProperties.getProperty("secureup.storePassword")
+val releaseKeyAlias = localProperties.getProperty("secureup.keyAlias")
+val releaseKeyPassword = localProperties.getProperty("secureup.keyPassword")
+val hasReleaseSigning = !releaseStoreFile.isNullOrBlank() &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.secureup.app"
     compileSdk = 37
@@ -25,10 +39,21 @@ android {
         applicationId = "com.secureup.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "26.2.1"
+        versionCode = 3
+        versionName = "26.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -56,6 +81,11 @@ android {
             }
             val baseUrl = if (configuredUrl.endsWith("/")) configuredUrl else "$configuredUrl/"
             buildConfigField("String", "API_BASE_URL", "\"$baseUrl\"")
+            // Sin credenciales locales el APK sale sin firmar (solo para CI o
+            // compilaciones de verificación), nunca para distribuir.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

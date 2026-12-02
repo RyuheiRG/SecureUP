@@ -5,7 +5,7 @@ Aplicación Android de seguridad digital personal: verifica contraseñas filtrad
 Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack Compose + MVVM).
 
 > **Rama de trabajo:** `develop`. `main` es solo el cascarón inicial del repositorio.
-> **Entrega actual:** `26.2.1` — 9 de noviembre de 2026.
+> **Entrega actual:** `26.3.1` — 1 de diciembre de 2026.
 
 ---
 
@@ -13,16 +13,16 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack
 
 | Módulo | Estado | Detalle |
 | --- | --- | --- |
-| Autenticación | ✅ | Registro y login con validación; repositorio simulado en memoria (el backend es un proyecto aparte) |
+| Autenticación | ✅ | Registro y login reales contra la API REST (`/api/auth/*`), con `auth_hash` derivado en el dispositivo |
 | Verificador de brechas | ✅ | HIBP Pwned Passwords con k-anonimato (solo se envía el prefijo SHA-1 de 5 caracteres) |
 | Escáner QR | ✅ | CameraX + ML Kit, cámara o imagen de la galería, análisis local de la URL |
-| Resultado del escaneo | ✅ | Veredicto seguro / sospechoso / peligroso y señales detectadas |
+| Resultado del escaneo | ✅ | Veredicto local + verificación remota con Google Safe Browsing a través del backend |
 | Historial | ✅ | Persistencia en Room, exportación a PDF y borrado |
 | Inicio | ✅ | Security Score calculado con el historial real |
 | Perfil | ✅ | Cuenta de la sesión y cierre de sesión |
 | Identidad visual | ✅ | Splash nativo con logo de marca e ícono de launcher definitivo |
-| Bóveda de contraseñas | ⏳ | Pospuesta a la entrega `26.3.1` por decisión de alcance |
-| Backend propio | ⏳ | API REST en un repositorio aparte, todavía no disponible |
+| Bóveda de contraseñas | ➖ | Fuera del alcance de esta entrega por decisión de equipo |
+| Empaquetado y firma | ✅ | APK y AAB de release firmados con keystore propia; ver [guía de firma](docs/FIRMA_Y_EMPAQUETADO.md) |
 
 ## Capturas
 
@@ -76,6 +76,7 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack
 - **Retrofit** 2.12.0 + `converter-scalars`
 - **CameraX** 1.6.2 · **ML Kit Barcode Scanning** 17.3.0
 - `minSdk 26` · `targetSdk 35` · `compileSdk 37`
+- `versionName 26.3.1` · `versionCode 3` · release firmado con keystore propia (RSA 4096)
 - APK debug probado en un dispositivo físico (Android 16, API 36) y en emulador (API 35)
 
 ## Arquitectura
@@ -122,10 +123,11 @@ com.secureup.app/
 ## Seguridad
 
 - La contraseña maestra nunca se guarda ni se envía; solo vive en memoria durante la sesión.
-- El vault (entrega siguiente) usa `PBKDF2WithHmacSHA256` + HKDF-Expand de un bloque y `AES-256-GCM` con nonce aleatorio de 12 bytes; el AAD es el UUID de la entrada.
+- El módulo `CryptoManager` (`PBKDF2WithHmacSHA256` + HKDF-Expand de un bloque y `AES-256-GCM` con nonce aleatorio de 12 bytes, AAD = UUID de la entrada) está implementado y cubierto por pruebas, pero **la bóveda no forma parte de esta entrega**, así que no hay pantallas que lo usen todavía.
 - HIBP se consulta directamente desde la app porque **no requiere API key**; el k-anonimato limita la petición al prefijo del hash.
 - `android:allowBackup="false"`, un solo componente exportado (el launcher), permisos mínimos (`INTERNET`, `CAMERA` en tiempo de ejecución) y `usesCleartextTraffic="false"`.
 - Sin logs de contraseñas, hashes, tokens ni contenido de peticiones.
+- `FLAG_SECURE` en las pantallas donde se escribe una contraseña (login, registro y verificador de brechas): no se pueden capturar ni grabar (`ui/components/SecureScreen.kt`).
 - URLs de QR tratadas como no confiables: se muestra siempre la URL completa y nunca se abre automáticamente.
 
 ## Compilar y probar
@@ -137,26 +139,34 @@ Requisitos: JDK 17 o superior, Android SDK con API 37 y un dispositivo/emulador 
 .\gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
 
-# Pruebas unitarias (71 pruebas)
+# Pruebas unitarias (113 pruebas)
 .\gradlew testDebugUnitTest
 
 # Análisis estático
 .\gradlew lintDebug
 ```
 
-Resultado de la última verificación: **71 pruebas, 0 fallos** y **lint 0 errores, 22 advertencias**.
+Resultado de la última verificación: **113 pruebas, 0 fallos** y **lint 0 errores, 28 advertencias**.
+
+Para generar los artefactos de entrega (APK y AAB firmados) se necesita la keystore
+configurada en `local.properties`; el procedimiento completo está en
+[docs/FIRMA_Y_EMPAQUETADO.md](docs/FIRMA_Y_EMPAQUETADO.md):
+
+```powershell
+.\gradlew assembleRelease bundleRelease "-Psecureup.apiBaseUrl=https://api.ejemplo.com/"
+```
 
 ## Alcance y limitaciones
 
-- **No hay backend propio todavía.** El login usa `FakeAuthRepository`; el registro y la sesión viven en memoria. El contrato que debe cumplir la API está en [BACKEND.md](BACKEND.md). La bóveda, el cambio de contraseña maestra y la eliminación de cuenta quedan para `26.3.1`.
-- La verificación de URLs es **heurística local** (`UrlAnalyzer`), no un servicio de reputación. Safe Browsing requiere un proxy en el backend y está pendiente.
-- La pestaña inferior «Bóveda» se sustituyó temporalmente por «Brechas» para esta entrega; se restaura cuando exista la bóveda.
-- El score del Inicio se calcula solo con escaneos; la parte de fortaleza de contraseñas de la bóveda llegará con ella.
+- **La bóveda de contraseñas, el cambio de contraseña maestra y la eliminación de cuenta no forman parte de esta entrega** por decisión de equipo; la pestaña «Bóveda» se sustituye por «Brechas».
+- El backend es un proyecto aparte (API REST). La app apunta a la URL configurada en `API_BASE_URL`: `10.0.2.2` o `local.properties` en debug y una URL HTTPS en release.
+- La verificación de URLs combina el análisis heurístico local (`UrlAnalyzer`) con Google Safe Browsing a través del backend; si el backend no responde, el escaneo queda «sin verificar» y nunca se muestra como seguro.
 - El historial se guarda sin cifrar en la base local porque solo contiene URLs y veredictos, no credenciales.
 
 ## Documentación
 
 - [Reporte técnico (HTML)](docs/REPORTE_TECNICO.html) · [PDF](docs/REPORTE_TECNICO.pdf)
+- [Firma y empaquetado (procedimiento y evidencias)](docs/FIRMA_Y_EMPAQUETADO.md)
 - [Contrato del backend](BACKEND.md)
 - [Diseño y tokens](DESIGN.md)
 - [Reglas del proyecto](AGENTS.md)

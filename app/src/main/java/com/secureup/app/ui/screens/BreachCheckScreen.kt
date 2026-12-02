@@ -33,6 +33,7 @@ import com.secureup.app.R
 import com.secureup.app.ui.components.BottomBarDestination
 import com.secureup.app.ui.components.InfoBanner
 import com.secureup.app.ui.components.InfoBannerVariant
+import com.secureup.app.ui.components.SecureScreen
 import com.secureup.app.ui.components.SecureUpBottomBar
 import com.secureup.app.ui.components.SecureUpButton
 import com.secureup.app.ui.components.SecureUpButtonVariant
@@ -60,6 +61,9 @@ fun BreachCheckScreen(
     viewModel: BreachViewModel = viewModel(factory = BreachViewModel.Factory()),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // La contraseña se escribe aquí para consultarla: nada de capturas.
+    SecureScreen()
 
     Scaffold(
         topBar = {

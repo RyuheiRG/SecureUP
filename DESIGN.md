@@ -174,7 +174,7 @@ Las tres variantes de resultado (brecha y QR) son **una sola pantalla** que camb
 - Errores de validación por campo: no están diseñados explícitamente en Figma; se utiliza el estado de error estándar de `SecureUpTextField` (borde rojo `Danger` + mensaje explicativo con ícono `ic_alert_triangle`).
 - Generador de contraseñas (A07): longitud ajustable (16 en el ejemplo) y alternadores A-Z, a-z, 0-9, símbolos. Usar `SecureRandom`, nunca `Random`.
 - Detalle de credencial: "Se borrará del portapapeles en 30 s". Marcar el contenido copiado como sensible (`ClipDescription.EXTRA_IS_SENSITIVE`, Android 13+) y programar la limpieza; verificar en la documentación cómo se comporta con la app en segundo plano.
-- Pantallas de la bóveda que muestran contraseñas: `FLAG_SECURE` mediante un helper reutilizable (ver pendiente 12). No se aplica al login.
+- Pantallas donde se escribe una contraseña (login, registro y verificador de brechas): `FLAG_SECURE` mediante el helper `SecureScreen()` de `ui/components/SecureScreen.kt`. Ver pendiente 12.
 - Cerrar sesión (diálogo): "Tu bóveda se borrará de la memoria de este dispositivo". Implica limpiar la clave en RAM y la caché local del vault.
 
 ## 6. Pendientes de decisión (no implementar hasta resolverlos)
@@ -190,4 +190,4 @@ Las tres variantes de resultado (brecha y QR) son **una sola pantalla** que camb
 9. **Cambiar contraseña maestra:** el medidor de fortaleza aparece bajo la contraseña **actual**; debería estar bajo la **nueva**.
 10. **Navegación del verificador de brechas.** Hay un verificador independiente (contraseña escrita a mano) y un botón "Verificar brecha" en el detalle de credencial. Definir cómo se llega a cada uno y si el detalle reutiliza la misma pantalla de resultado.
 11. **Pendientes visuales:** peso del texto de botones e idioma de las etiquetas del medidor de fortaleza. (**Resuelto:** el `ScoreRing` es un anillo continuo con verde/ámbar/rojo —sin azul ni 4 arcos—; los estados de Primary/Danger quedaron **CONFIRMADOS**; el espécimen del campo está documentado en la sección 3 y el radio de tarjeta/aviso quedó confirmado en 16 dp.)
-12. **`FLAG_SECURE`:** se implementa como helper reutilizable y se aplica **solo** a las pantallas de la bóveda (no al login). Falta definir el nombre/ubicación del helper.
+12. **`FLAG_SECURE`:** *Resuelto (2026-12-01).* Helper `SecureScreen()` en `ui/components/SecureScreen.kt`, aplicado a login, registro y verificador de brechas, que son las pantallas donde se escribe una contraseña. La bóveda queda fuera de esta entrega, así que no hay pantallas de credenciales que cubrir.

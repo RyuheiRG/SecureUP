@@ -154,7 +154,7 @@ Autenticación con JWT de vida corta en header `Authorization: Bearer`.
 8. Escáner QR + resultado + historial. Aquí entran `<uses-permission android:name="android.permission.CAMERA" />` (en tiempo de ejecución) y `<uses-feature android:name="android.hardware.camera.any" android:required="false" />`.
 9. Perfil (logout, cambiar contraseña maestra, eliminar cuenta).
 
-Marca aquí el paso en el que vamos: **Paso actual: 8** (el paso 5, Bóveda, se pospuso a la entrega 26.3.1 por decisión de alcance; el historial de escaneos en Room cubre la persistencia de esta entrega)
+Marca aquí el paso en el que vamos: **Paso actual: 9** (el paso 5, Bóveda, quedó **fuera del alcance de la entrega final** por decisión de equipo; el historial de escaneos en Room cubre la persistencia)
 
 ## 9. Documentación oficial (consultar antes de usar una API)
 

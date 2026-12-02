@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.secureup.app.R
+import com.secureup.app.ui.components.SecureScreen
 import com.secureup.app.ui.components.SecureUpButton
 import com.secureup.app.ui.components.SecureUpButtonVariant
 import com.secureup.app.ui.components.SecureUpTextField
@@ -51,6 +52,9 @@ fun LoginScreen(
     onAuthenticated: () -> Unit = {},
 ) {
     val uiState by viewModel.loginUiState.collectAsStateWithLifecycle()
+
+    // La contraseña se escribe en esta pantalla: nada de capturas ni grabación.
+    SecureScreen()
 
     // La navegación se dispara desde la pantalla (hilo principal), no desde el
     // ViewModel: `login()` corre en ioDispatcher y NavController no es thread-safe.
