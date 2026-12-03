@@ -98,10 +98,10 @@ estaban disponibles al cierre; se declaran pendientes y no se sustituyen por las
 La API REST es un proyecto aparte:
 [`RyuheiRG/backend-secureup`](https://github.com/RyuheiRG/backend-secureup),
 desplegado en AWS (EC2 + nginx + TLS) y consumido por la app en
-**https://secureup-api.ddns.net/**.
+**https://secureup.ddns.net/**.
 
 ```powershell
-curl https://secureup-api.ddns.net/health
+curl https://secureup.ddns.net/health
 # {"status":"ok","uptime_seconds":...}
 ```
 
@@ -193,13 +193,13 @@ configurada en `local.properties`; el procedimiento completo está en
 .\gradlew assembleRelease bundleRelease
 ```
 
-El build de release usa por defecto `https://secureup-api.ddns.net/`. La propiedad
+El build de release usa por defecto `https://secureup.ddns.net/`. La propiedad
 `-Psecureup.apiBaseUrl` existe para apuntar a otro entorno HTTPS al publicar.
 
 ## Alcance y limitaciones
 
 - **La bóveda de contraseñas, el cambio de contraseña maestra y la eliminación de cuenta no forman parte de esta entrega** por decisión de equipo; la pestaña «Bóveda» se sustituye por «Brechas».
-- El backend es un proyecto aparte (API REST). Release apunta a `https://secureup-api.ddns.net/`; debug usa `http://10.0.2.2:8080/` por defecto o la URL de `local.properties` para un teléfono físico.
+- El backend es un proyecto aparte (API REST). Release apunta a `https://secureup.ddns.net/`; debug usa `http://10.0.2.2:8080/` por defecto o la URL de `local.properties` para un teléfono físico.
 - La verificación de URLs combina el análisis heurístico local (`UrlAnalyzer`) con Google Safe Browsing a través del backend; si el backend no responde, el escaneo queda «sin verificar» y nunca se muestra como seguro.
 - El historial se guarda sin cifrar en la base local porque solo contiene URLs y veredictos, no credenciales.
 

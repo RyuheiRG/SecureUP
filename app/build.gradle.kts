@@ -75,7 +75,7 @@ android {
             // El default es el backend desplegado en AWS; -Psecureup.apiBaseUrl
             // existe para apuntar a otro entorno al publicar (por ejemplo, uno local).
             val configuredUrl = (project.findProperty("secureup.apiBaseUrl") as String?)
-                ?: "https://secureup-api.ddns.net/"
+                ?: "https://secureup.ddns.net/"
             require(configuredUrl.startsWith("https://")) {
                 "secureup.apiBaseUrl debe usar HTTPS en release (valor actual: $configuredUrl)"
             }
