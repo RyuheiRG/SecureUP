@@ -50,7 +50,7 @@ class AppContainer(context: Context) {
     private val database = SecureUpDatabase.getInstance(context)
 
     val scanHistoryRepository: ScanHistoryRepository =
-        RoomScanHistoryRepository(database.scanHistoryDao())
+        RoomScanHistoryRepository(database.scanHistoryDao(), sessionManager)
 
     val qrCodeReader = QrCodeReader(context)
 
