@@ -5,8 +5,9 @@ verificar la firma e instalarlos en un dispositivo. No contiene contraseñas ni 
 privadas: solo nombres de propiedades y comandos.
 
 > **Estado:** keystore creada, firma configurada y ambos artefactos generados y
-> verificados el 1 de diciembre de 2026. Falta compilar con la URL HTTPS definitiva
-> del backend y probar ese APK en un teléfono limpio.
+> verificados el 2 de diciembre de 2026 con la URL HTTPS del backend de AWS
+> (`https://secureup-api.ddns.net/`). Falta instalarlos en un teléfono limpio y
+> publicar el release.
 
 ---
 
@@ -76,11 +77,17 @@ verificar que el proyecto compila) y `assembleDebug` no se ve afectado.
 
 ## 4. Compilación
 
-La URL del backend es obligatoria y debe usar HTTPS en release; si no se pasa, se
-usa un valor de ejemplo y el APK **no conecta con el backend real**.
+El default de release ya es el backend desplegado y usa HTTPS
+(`https://secureup-api.ddns.net/`), así que basta con:
 
 ```powershell
-.\gradlew assembleRelease bundleRelease "-Psecureup.apiBaseUrl=https://api.ejemplo.com/"
+.\gradlew assembleRelease bundleRelease
+```
+
+`-Psecureup.apiBaseUrl` sigue disponible para apuntar a otro entorno al publicar:
+
+```powershell
+.\gradlew assembleRelease bundleRelease "-Psecureup.apiBaseUrl=https://otro.entorno/"
 ```
 
 | Artefacto | Ruta |
@@ -88,8 +95,19 @@ usa un valor de ejemplo y el APK **no conecta con el backend real**.
 | APK firmado | `app/build/outputs/apk/release/app-release.apk` |
 | AAB firmado | `app/build/outputs/bundle/release/app-release.aab` |
 
-En la compilación del 1 de diciembre de 2026 (con la URL de ejemplo) se obtuvieron
-33.22 MB de APK y 21.41 MB de AAB.
+En la compilación del 2 de diciembre de 2026 con la URL de AWS se obtuvieron:
+
+| Artefacto | Tamaño | SHA-256 |
+| --- | --- | --- |
+| APK | 33.24 MB (34 857 332 bytes) | `57946D53728B3BA8CB3C34A08ABAA38735DDC910B0F51407D8625AE0ABA795EE` |
+| AAB | 21.42 MB (22 457 691 bytes) | `4282190F04454A209791C04CCA0A2CD0CC399C4A48DB47027B1619BC6A365325` |
+
+La URL de AWS queda dentro del `BuildConfig` de ambos artefactos (comprobado en los
+`classes.dex`), así que el APK y el AAB ya apuntan al backend desplegado.
+
+Estos artefactos se reconstruyeron el 2 de diciembre de 2026 **sin pasar `-P`**, usando
+el default de `app/build.gradle.kts`; los tamaños y hashes coinciden con la compilación
+anterior, que sí pasaba `-Psecureup.apiBaseUrl` con la misma URL.
 
 ## 5. Verificación de la firma
 
@@ -143,9 +161,9 @@ launchable-activity: name='com.secureup.app.MainActivity'
 5. Intentar una captura de pantalla en login, registro y verificador de brechas:
    debe fallar (o salir en negro) por `FLAG_SECURE`.
 
-> **Pendiente:** esta instalación se hará con el APK compilado con la URL HTTPS
-> real del backend. El APK actual apunta a `https://api.secureup.example/` y sirve
-> solo como evidencia del empaquetado y de la firma.
+> **Pendiente:** instalar este APK en un teléfono limpio y comprobar el flujo
+> completo contra AWS. El APK ya apunta a `https://secureup-api.ddns.net/`; el
+> instalado en el teléfono de pruebas es la build de debug con la misma URL.
 
 ## 7. Lista de verificación
 
@@ -158,7 +176,7 @@ launchable-activity: name='com.secureup.app.MainActivity'
 | Firma del APK verificada con `apksigner` | ✅ |
 | Firma del AAB verificada con `jarsigner` y `keytool` | ✅ |
 | `versionCode` / `versionName` de la entrega | ✅ (`3` / `26.3.1`) |
-| Compilado con la URL HTTPS definitiva | ⏳ |
+| Compilado con la URL HTTPS definitiva | ✅ (`https://secureup-api.ddns.net/`) |
 | Instalado y probado en un teléfono limpio | ⏳ |
 | Publicado como release `v26.3.1` con APK y AAB | ⏳ |
 
