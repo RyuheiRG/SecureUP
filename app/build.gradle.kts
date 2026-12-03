@@ -72,10 +72,10 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"$baseUrl\"")
         }
         release {
-            // La URL debe ser HTTPS y terminar en "/". Se configura al publicar con
-            // -Psecureup.apiBaseUrl=https://api.tudominio.com/
+            // El default es el backend desplegado en AWS; -Psecureup.apiBaseUrl
+            // existe para apuntar a otro entorno al publicar (por ejemplo, uno local).
             val configuredUrl = (project.findProperty("secureup.apiBaseUrl") as String?)
-                ?: "https://api.secureup.example/"
+                ?: "https://secureup-api.ddns.net/"
             require(configuredUrl.startsWith("https://")) {
                 "secureup.apiBaseUrl debe usar HTTPS en release (valor actual: $configuredUrl)"
             }
