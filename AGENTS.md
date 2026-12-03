@@ -19,7 +19,7 @@ Pantallas (20 frames en Figma): Splash, Onboarding (2), Registro, Login, Desbloq
 - Android Studio Meerkat 2024.3.1. Lenguaje: **Kotlin**. UI: **Jetpack Compose + Material 3** (sin XML ni ViewBinding).
 - Paquete base: `com.secureup.app`. Proyecto Gradle con Kotlin DSL (`build.gradle.kts`).
 - Verifica `minSdk`, `targetSdk` y versiones reales en `app/build.gradle.kts` y en el version catalog (`gradle/libs.versions.toml`) antes de asumir nada.
-- Este repo es **solo la app Android**. El backend (API REST en EC2) es un proyecto aparte que aún no existe aquí.
+- Este repo es **solo la app Android**. El backend es un proyecto aparte ([RyuheiRG/backend-secureup](https://github.com/RyuheiRG/backend-secureup)), desplegado en AWS (EC2 + nginx + TLS) en https://secureup-api.ddns.net/; su código no vive aquí.
 - Entorno: Windows + PowerShell. Compilar con `.\gradlew assembleDebug`.
 
 ## 3. Cómo debes trabajar conmigo (importante)
@@ -101,7 +101,7 @@ com.secureup.app/
 
 ## 5. Alcance (no te pases de aquí)
 
-Dentro del alcance: registro/login, CRUD de entradas del vault cifradas, verificación de brecha, escaneo de QR + verificación de URL, historial de escaneos, perfil (logout, cambiar contraseña maestra). Eliminar cuenta está **pendiente**: no existe en el diseño.
+Dentro del alcance de esta entrega (26.3.1): registro/login, verificación de brecha, escaneo de QR + verificación de URL, historial de escaneos aislado por cuenta y perfil (logout). La bóveda de contraseñas, el re-cifrado y el cambio de contraseña maestra quedan **fuera del alcance**. Eliminar cuenta está **pendiente**: no existe en el diseño.
 
 **Fuera del alcance** (no lo implementes ni lo propongas como trabajo actual): sincronización en tiempo real entre dispositivos, desbloqueo biométrico, moderación, notificaciones push, iOS, cualquier "mejora" no pedida. El respaldo/restauración del vault es **manual**.
 
@@ -112,7 +112,7 @@ Dentro del alcance: registro/login, CRUD de entradas del vault cifradas, verific
 3. **La clave de cifrado del vault nunca sale del dispositivo ni se persiste.** Se deriva de la contraseña maestra + `salt` y vive solo en RAM.
 4. **Una sola derivación costosa y dos etiquetas.** `masterKey = PBKDF2(contraseña_maestra, salt, iteraciones)`; de ella salen `auth_hash` y la clave del vault con `HMAC-SHA256(masterKey, etiqueta || 0x01)` (HKDF-Expand de un bloque). Con dos derivaciones PBKDF2 y salts que elige el servidor, un servidor malicioso puede devolver `salt_vault` como `salt_auth` y recibir la clave del vault disfrazada de `auth_hash`; con una sola derivación, `authHash` es una salida de HMAC con otra etiqueta y no se puede convertir en la clave del vault.
 5. **Nunca loggear** contraseñas, hashes, tokens, claves, ni el contenido de requests de auth/vault (`Log.d` incluido). Revisa que no queden logs sensibles.
-6. **Sin secretos en el código ni en el repo.** Ninguna API key en la app. Excepción aprobada (2026-11-09): HIBP Pwned Passwords se consulta **directo desde la app** porque no requiere clave y el k-anonimato ya limita la petición al prefijo de 5 caracteres del SHA-1; Safe Browsing sigue pendiente de un proxy en el backend. Si hace falta configuración local, va en `local.properties` (ya está en `.gitignore`).
+6. **Sin secretos en el código ni en el repo.** Ninguna API key en la app. Excepción aprobada (2026-11-09): HIBP Pwned Passwords se consulta **directo desde la app** porque no requiere clave y el k-anonimato ya limita la petición al prefijo de 5 caracteres del SHA-1. Safe Browsing se consulta a través del backend (`POST /api/qr-check`), que guarda la API key; la app nunca la conoce. Si hace falta configuración local, va en `local.properties` (ya está en `.gitignore`).
 7. **Solo HTTPS.** Excepción permitida: tráfico en claro a `10.0.2.2` (emulador → backend local) únicamente en build `debug`, mediante `network_security_config`.
 8. Tokens de sesión: **no usar `EncryptedSharedPreferences` ni `androidx.security:security-crypto`** (deprecada). Usar Jetpack DataStore + cifrado AES-GCM con clave en Android Keystore (o Tink, si lo aprobamos).
 9. Desactivar capturas de pantalla (`FLAG_SECURE`) en pantallas que muestren contraseñas.
@@ -132,13 +132,14 @@ Dentro del alcance: registro/login, CRUD de entradas del vault cifradas, verific
 - Brecha (k-anonimato): `SHA-1(password)` → enviar solo los **5 primeros caracteres** del hash; comparar el resto localmente. La contraseña completa nunca sale del dispositivo.
 - Cambiar contraseña maestra: descifrar todo con la clave vieja, re-cifrar todo con la nueva, subir el vault completo en **una sola operación atómica**.
 
-**Endpoints previstos (backend)**
-`POST /api/auth/register` · `GET /api/auth/salt?email=` (devuelve `salt`, `kdf_version` y `kdf_iterations`) · `POST /api/auth/login` · `GET|POST|PUT|DELETE /api/vault` · `POST /api/breach-check` · `POST /api/qr-check` · `DELETE /api/account` (pendiente)
+**Endpoints activos (backend)**
+`GET /health` · `GET /api/auth/salt?email=` (devuelve `salt`, `kdf_version` y `kdf_iterations`) · `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/qr-check`
 Autenticación con JWT de vida corta en header `Authorization: Bearer`.
+`/api/vault`, el cambio de contraseña maestra y `DELETE /api/account` quedan fuera de esta entrega.
 
-**Tablas (backend)**: `usuarios` (id UUID, email único, auth_hash, kdf_salt, kdf_version, kdf_iterations), `vault_entries` (id UUID **generado en el cliente** —es el AAD del cifrado—, user_id, blob, timestamps), `scan_history` (id, user_id, url, veredicto, scanned_at). FK con `ON DELETE CASCADE`.
+**Tablas (backend)**: `usuarios` (id UUID, email único, auth_hash, kdf_salt, kdf_version, kdf_iterations), `vault_entries` (id UUID **generado en el cliente** —es el AAD del cifrado—, user_id, blob, timestamps), `scan_history` (id, user_id, url, veredicto, scanned_at). FK con `ON DELETE CASCADE`. `vault_entries` y `scan_history` están reservadas: en esta entrega la app no las usa.
 
-**Local (Room)**: caché del vault ya cifrado. Nunca texto plano en disco.
+**Local (Room)**: historial de escaneos con `userId` (aislado por cuenta) y migraciones exportadas en `app/schemas/`. Nunca texto plano de credenciales en disco.
 
 **Escáner QR**: CameraX + ML Kit Barcode Scanning (procesa en el dispositivo). Pedir permiso `CAMERA` en tiempo de ejecución y explicar por qué se necesita. Liberar cada `ImageProxy` al terminar de analizarlo.
 
@@ -148,13 +149,13 @@ Autenticación con JWT de vida corta en header `Authorization: Bearer`.
 2. UI de Login/Registro + `AuthViewModel` con `UiState`, usando un repositorio **falso** (sin red).
 3. Navegación (Compose Navigation): Login → Dashboard con barra inferior.
 4. `CryptoManager` (PBKDF2 + AES-GCM) **con pruebas unitarias**: cifrar→descifrar, nonce distinto por operación, fallo al alterar un byte del ciphertext.
-5. Vault local con Room + pantallas Vault (lista, detalle, nueva entrada).
+5. Vault local con Room + pantallas Vault (lista, detalle, nueva entrada). **Fuera del alcance de esta entrega.**
 6. Retrofit + `AuthRepository` real contra el backend. Aquí entra `<uses-permission android:name="android.permission.INTERNET" />` (no antes: un permiso sin uso viola el mínimo privilegio). Al añadir `network_security_config`, recordar que el XML manda sobre `android:usesCleartextTraffic` desde API 24: la excepción de `10.0.2.2` va solo en `src/debug/res/xml/` y la versión de `src/main/res/xml/` prohíbe el tráfico en claro. Verificar en la documentación antes de implementarlo.
 7. Verificación de brecha.
 8. Escáner QR + resultado + historial. Aquí entran `<uses-permission android:name="android.permission.CAMERA" />` (en tiempo de ejecución) y `<uses-feature android:name="android.hardware.camera.any" android:required="false" />`.
-9. Perfil (logout, cambiar contraseña maestra, eliminar cuenta).
+9. Perfil (logout). El cambio de contraseña maestra y la eliminación de cuenta quedan **fuera del alcance de esta entrega**.
 
-Marca aquí el paso en el que vamos: **Paso actual: 9** (el paso 5, Bóveda, quedó **fuera del alcance de la entrega final** por decisión de equipo; el historial de escaneos en Room cubre la persistencia)
+Marca aquí el paso en el que vamos: **Paso actual: 9 — cierre de la entrega 26.3.1.** La bóveda (paso 5), el re-cifrado y el cambio de contraseña maestra quedan **fuera del alcance**; el historial de escaneos en Room cubre la persistencia.
 
 ## 9. Documentación oficial (consultar antes de usar una API)
 
