@@ -1,0 +1,9 @@
+# Identidades canónicas para git log y git shortlog.
+# No reescribe la historia: solo unifica cómo se muestran los autores.
+
+# Braulio Alejandro Jiménez
+Braulio Alejandro Jiménez <260126783+Xanchi12@users.noreply.github.com> Tu Nombre <braulioalejando97@gmail.com>
+Braulio Alejandro Jiménez <260126783+Xanchi12@users.noreply.github.com> Xanchi12 <braulioalejando97@gmail.com>
+
+# Ricardo R.G (RyuheiRG)
+Ricardo R.G <143029184+RyuheiRG@users.noreply.github.com> Ryuhei <rrg8510@gmail.com>
