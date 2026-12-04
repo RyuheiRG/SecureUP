@@ -5,7 +5,7 @@ Aplicación Android de seguridad digital personal: verifica contraseñas filtrad
 Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack Compose + MVVM).
 
 > **Rama de trabajo:** `develop`. `main` es solo el cascarón inicial del repositorio.
-> **Entrega actual:** [`26.3.1`](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.1) — 2 de diciembre de 2026.
+> **Entrega actual:** [`26.3.2`](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.2) — 3 de diciembre de 2026.
 
 ---
 
@@ -24,15 +24,15 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack
 | Bóveda de contraseñas | ➖ | Fuera del alcance de esta entrega por decisión de equipo |
 | Empaquetado y firma | ✅ | APK y AAB de release firmados con keystore propia; ver [guía de firma](docs/FIRMA_Y_EMPAQUETADO.md) |
 
-### Release v26.3.1
+### Release v26.3.2
 
 Los artefactos firmados están publicados en
-[GitHub Releases v26.3.1](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.1):
+[GitHub Releases v26.3.2](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.2):
 
 | Artefacto | Tamaño | SHA-256 |
 | --- | ---: | --- |
-| `SecureUP-26.3.1-release.apk` | 34 857 332 B | `57946D53728B3BA8CB3C34A08ABAA38735DDC910B0F51407D8625AE0ABA795EE` |
-| `SecureUP-26.3.1-release.aab` | 22 457 691 B | `4282190F04454A209791C04CCA0A2CD0CC399C4A48DB47027B1619BC6A365325` |
+| `SecureUP-26.3.2-release.apk` | 34 857 332 B | `FDB3E27A3B413F219C6BC1AC84A8E993721386DD3B375B8CDCCFF23AA5A91F2E` |
+| `SecureUP-26.3.2-release.aab` | 22 457 652 B | `FC786A27B3E696E0A3C8B2C0107F115830D11AA4DAE43D31DD17B16595AB9607` |
 
 El APK está firmado con la clave de release (`CN=SecureUP`). Si tienes instalada
 una build de depuración, desinstálala antes: las firmas son distintas.
@@ -48,7 +48,7 @@ una build de depuración, desinstálala antes: las firmas son distintas.
 | ![Inicio](docs/evidencias/reporte/app-06-inicio.jpg) | ![Escáner](docs/evidencias/reporte/app-08-escaner.jpg) |
 
 Capturas de la app en un teléfono físico, tomadas el 29/11/2026 durante el desarrollo. Las
-capturas del APK release 26.3.1 (resultados QR, historial y perfil con la versión visible) no
+capturas del APK release 26.3.2 (resultados QR, historial y perfil con la versión visible) no
 estaban disponibles al cierre; se declaran pendientes y no se sustituyen por las de 26.2.1.
 
 ## Funcionalidades
@@ -90,7 +90,7 @@ estaban disponibles al cierre; se declaran pendientes y no se sustituyen por las
 - **Retrofit** 2.12.0 + `converter-scalars`
 - **CameraX** 1.6.2 · **ML Kit Barcode Scanning** 17.3.0
 - `minSdk 26` · `targetSdk 35` · `compileSdk 37`
-- `versionName 26.3.1` · `versionCode 3` · release firmado con keystore propia (RSA 4096)
+- `versionName 26.3.2` · `versionCode 4` · release firmado con keystore propia (RSA 4096)
 - APK debug probado en un dispositivo físico (Android 16, API 36) y en emulador (API 35)
 
 ## Backend
@@ -217,4 +217,4 @@ El build de release usa por defecto `https://secureup.ddns.net/`. La propiedad
 - `main`: cascarón inicial (estructura, documentación y configuración).
 - `develop`: rama de integración; todo cambio llega por Pull Request desde `feature/*`.
 - Releases: la versión estable se etiqueta como `vAA.M.m` desde `develop`.
-- Entrega actual: [v26.3.1](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.1).
+- Entrega actual: [v26.3.2](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.2).

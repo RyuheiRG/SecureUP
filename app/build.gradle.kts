@@ -39,8 +39,8 @@ android {
         applicationId = "com.secureup.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "26.3.1"
+        versionCode = 4
+        versionName = "26.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
