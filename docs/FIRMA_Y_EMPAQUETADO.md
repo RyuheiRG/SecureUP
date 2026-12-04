@@ -6,7 +6,7 @@ privadas: solo nombres de propiedades y comandos.
 
 > **Estado:** keystore creada, firma configurada y ambos artefactos generados y
 > verificados el 2 de diciembre de 2026 con la URL HTTPS del backend de AWS
-> (`https://secureup-api.ddns.net/`). Falta instalarlos en un teléfono limpio y
+> (`https://secureup.ddns.net/`). Falta instalarlos en un teléfono limpio y
 > publicar el release.
 
 ---
@@ -78,7 +78,7 @@ verificar que el proyecto compila) y `assembleDebug` no se ve afectado.
 ## 4. Compilación
 
 El default de release ya es el backend desplegado y usa HTTPS
-(`https://secureup-api.ddns.net/`), así que basta con:
+(`https://secureup.ddns.net/`), así que basta con:
 
 ```powershell
 .\gradlew assembleRelease bundleRelease
@@ -108,6 +108,11 @@ La URL de AWS queda dentro del `BuildConfig` de ambos artefactos (comprobado en 
 Estos artefactos se reconstruyeron el 2 de diciembre de 2026 **sin pasar `-P`**, usando
 el default de `app/build.gradle.kts`; los tamaños y hashes coinciden con la compilación
 anterior, que sí pasaba `-Psecureup.apiBaseUrl` con la misma URL.
+
+> **Aviso:** esos APK/AAB del 2 de diciembre apuntaban al dominio retirado
+> `https://secureup-api.ddns.net/`, que ya no responde. Hay que regenerarlos con el
+> default nuevo (`https://secureup.ddns.net/`) antes de publicar; los hashes de la tabla
+> anterior dejarán de coincidir.
 
 ## 5. Verificación de la firma
 
@@ -162,7 +167,7 @@ launchable-activity: name='com.secureup.app.MainActivity'
    debe fallar (o salir en negro) por `FLAG_SECURE`.
 
 > **Pendiente:** instalar este APK en un teléfono limpio y comprobar el flujo
-> completo contra AWS. El APK ya apunta a `https://secureup-api.ddns.net/`; el
+> completo contra AWS. El APK ya apunta a `https://secureup.ddns.net/`; el
 > instalado en el teléfono de pruebas es la build de debug con la misma URL.
 
 ## 7. Lista de verificación
@@ -176,7 +181,7 @@ launchable-activity: name='com.secureup.app.MainActivity'
 | Firma del APK verificada con `apksigner` | ✅ |
 | Firma del AAB verificada con `jarsigner` y `keytool` | ✅ |
 | `versionCode` / `versionName` de la entrega | ✅ (`3` / `26.3.1`) |
-| Compilado con la URL HTTPS definitiva | ✅ (`https://secureup-api.ddns.net/`) |
+| Compilado con la URL HTTPS definitiva | ✅ (`https://secureup.ddns.net/`) |
 | Instalado y probado en un teléfono limpio | ⏳ |
 | Publicado como release `v26.3.1` con APK y AAB | ⏳ |
 

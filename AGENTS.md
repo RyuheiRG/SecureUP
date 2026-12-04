@@ -19,7 +19,7 @@ Pantallas (20 frames en Figma): Splash, Onboarding (2), Registro, Login, Desbloq
 - Android Studio Meerkat 2024.3.1. Lenguaje: **Kotlin**. UI: **Jetpack Compose + Material 3** (sin XML ni ViewBinding).
 - Paquete base: `com.secureup.app`. Proyecto Gradle con Kotlin DSL (`build.gradle.kts`).
 - Verifica `minSdk`, `targetSdk` y versiones reales en `app/build.gradle.kts` y en el version catalog (`gradle/libs.versions.toml`) antes de asumir nada.
-- Este repo es **solo la app Android**. El backend es un proyecto aparte ([RyuheiRG/backend-secureup](https://github.com/RyuheiRG/backend-secureup)), desplegado en AWS (EC2 + nginx + TLS) en https://secureup-api.ddns.net/; su código no vive aquí.
+- Este repo es **solo la app Android**. El backend es un proyecto aparte ([RyuheiRG/backend-secureup](https://github.com/RyuheiRG/backend-secureup)), desplegado en AWS (EC2 + nginx + TLS) en https://secureup.ddns.net/; su código no vive aquí.
 - Entorno: Windows + PowerShell. Compilar con `.\gradlew assembleDebug`.
 
 ## 3. Cómo debes trabajar conmigo (importante)

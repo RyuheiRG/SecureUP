@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>SecureUP — Reporte técnico 26.2.1</title>
+<title>SecureUP — Reporte técnico 26.3.1</title>
 <style>
   @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
   * { box-sizing: border-box; }
@@ -112,16 +112,18 @@
 <body>
 
 <section class="cover">
-  <span class="tag">Entrega 26.2.1 · 9 de noviembre de 2026</span>
+  <span class="tag">Entrega 26.3.1 · 2 de diciembre de 2026</span>
   <h1>SecureUP</h1>
   <p class="sub">Aplicación Android de seguridad digital personal.<br>
-  Verificación de contraseñas filtradas, escaneo de QR y análisis de URLs.</p>
+  Verificación de contraseñas filtradas, escaneo de QR y análisis de URLs contra un backend real.</p>
   <div class="meta">
     <strong>Proyecto:</strong> Desarrollo de Aplicaciones Móviles (binas)<br>
     <strong>Stack:</strong> Kotlin · Jetpack Compose · MVVM · Room · Retrofit · CameraX · ML Kit<br>
-    <strong>Repositorio:</strong> github.com/RyuheiRG/SecureUP (rama <code>develop</code>)<br>
-    <strong>Versión:</strong> 26.2.1 (versionCode 2) · <code>minSdk 26</code> · <code>targetSdk 35</code><br>
-    <strong>Fecha:</strong> 9 de noviembre de 2026
+    <strong>App:</strong> github.com/RyuheiRG/SecureUP (rama <code>develop</code>, commit <code>f3097ce</code>)<br>
+    <strong>Backend:</strong> github.com/RyuheiRG/backend-secureup (release <code>v1.0.0</code>)<br>
+    <strong>API desplegada:</strong> <code>https://secureup.ddns.net/</code><br>
+    <strong>Versión:</strong> 26.3.1 (versionCode 3) · <code>minSdk 26</code> · <code>targetSdk 35</code><br>
+    <strong>Fecha:</strong> 2 de diciembre de 2026
   </div>
 </section>
 
@@ -130,7 +132,7 @@
   <li>Resumen ejecutivo</li>
   <li>Introducción: problema y objetivos</li>
   <li>Alcance de la entrega y desviaciones</li>
-  <li>Arquitectura MVVM</li>
+  <li>Arquitectura MVVM y sistema completo</li>
   <li>Funcionalidades y flujos</li>
   <li>Integración con la API de brechas (HIBP)</li>
   <li>Persistencia con Room</li>
@@ -145,47 +147,51 @@
 
 <h2>1. Resumen ejecutivo</h2>
 <p>SecureUP es una aplicación Android que reúne tres herramientas de seguridad personal en una sola cuenta: la verificación de contraseñas expuestas en brechas conocidas, el escaneo de códigos QR con análisis de la URL de destino y el historial local de los escaneos realizados.</p>
-<p>La entrega <strong>26.2.1</strong> implementa un corte vertical completo y verificable: autenticación simulada, verificador de brechas contra la API real de Have I Been Pwned, escáner QR con CameraX y ML Kit, análisis heurístico local, persistencia en Room, exportación del historial a PDF y perfil con cierre de sesión. La aplicación compila, pasa el análisis estático y las 71 pruebas unitarias, y fue probada en un dispositivo físico y en un emulador. Esta entrega incluye splash nativo con la marca y deduplicación de escaneos QR para que un mismo código no se registre varias veces en el historial.</p>
+<p>La entrega <strong>26.3.1</strong> sustituye la autenticación simulada de la entrega anterior por un <strong>backend real desplegado en AWS</strong>. La app pide el salt al servidor, deriva <code>auth_hash</code> en el dispositivo con PBKDF2 + HKDF y envía únicamente ese valor; el backend lo protege con Argon2id y emite un JWT de 30 minutos. La verificación de URLs combina el análisis heurístico local con Google Safe Browsing a través de <code>POST /api/qr-check</code>, de modo que la API key nunca llega al APK. El historial en Room está aislado por cuenta y se puede exportar a PDF.</p>
+<p>La release <code>v26.3.1</code> incluye APK y AAB firmados, publicados en GitHub. La compilación pasa con <strong>123 pruebas unitarias</strong>, <strong>0 errores de lint</strong> (28 advertencias) y verificación en un dispositivo físico contra el backend desplegado.</p>
 
 <div class="kpi">
-  <div><strong>71</strong><span>pruebas unitarias, 0 fallos</span></div>
+  <div><strong>123</strong><span>pruebas unitarias, 0 fallos</span></div>
   <div><strong>0</strong><span>errores de lint</span></div>
-  <div><strong>3</strong><span>integraciones reales</span></div>
-  <div><strong>52,3 M</strong><span>apariciones de “password” en HIBP</span></div>
+  <div><strong>5</strong><span>endpoints activos</span></div>
+  <div><strong>HTTPS</strong><span>nginx + Let's Encrypt en AWS</span></div>
 </div>
 
 <h2>2. Introducción: problema y objetivos</h2>
 <h3>2.1 Problema</h3>
 <p>Una persona reutiliza contraseñas y abre enlaces sin comprobar su origen. Ambas conductas son frecuentes y difíciles de detectar a simple vista: una contraseña filtrada sigue funcionando hasta que alguien la usa, y un QR puede esconder una URL maliciosa detrás de una apariencia legítima.</p>
-<p>Las soluciones habituales exigen enviar la contraseña a un servidor o instalar varias aplicaciones. SecureUP propone lo contrario: verificar sin revelar y analizar antes de abrir, manteniendo los datos en el dispositivo.</p>
+<p>Las soluciones habituales exigen enviar la contraseña a un servidor o instalar varias aplicaciones. SecureUP propone lo contrario: verificar sin revelar y analizar antes de abrir, manteniendo los datos sensibles en el dispositivo.</p>
 
 <h3>2.2 Objetivos</h3>
 <ul>
   <li><strong>General:</strong> construir una app Android con arquitectura MVVM que integre API real, persistencia local e integraciones del dispositivo en un flujo coherente.</li>
-  <li><strong>Específico 1:</strong> verificar contraseñas contra HIBP sin que la contraseña ni su hash completo salgan del teléfono.</li>
-  <li><strong>Específico 2:</strong> leer QR con la cámara o desde una imagen y clasificar la URL antes de permitir abrirla.</li>
-  <li><strong>Específico 3:</strong> persistir el historial en Room y exportarlo a PDF.</li>
-  <li><strong>Específico 4:</strong> demostrar la separación de capas con ViewModels, estados y repositorios, y respaldarla con pruebas.</li>
+  <li><strong>Específico 1:</strong> autenticar contra un backend desplegado sin que la contraseña maestra salga del teléfono.</li>
+  <li><strong>Específico 2:</strong> verificar contraseñas contra HIBP sin que la contraseña ni su hash completo salgan del teléfono.</li>
+  <li><strong>Específico 3:</strong> leer QR con la cámara o desde una imagen, clasificar la URL y consultar Safe Browsing antes de permitir abrirla.</li>
+  <li><strong>Específico 4:</strong> persistir el historial por cuenta en Room y exportarlo a PDF.</li>
+  <li><strong>Específico 5:</strong> demostrar la separación de capas con ViewModels, estados y repositorios, y respaldarla con pruebas.</li>
 </ul>
 
 <h2>3. Alcance de la entrega y desviaciones</h2>
 <table>
   <tr><th>Requisito</th><th>Estado</th><th>Cómo se cumple</th></tr>
-  <tr><td>API real</td><td>✅</td><td>HIBP Pwned Passwords (consulta HTTPS con k-anonimato)</td></tr>
-  <tr><td>Persistencia</td><td>✅</td><td>Room 2.8.5, entidad, DAO y esquema exportado</td></tr>
+  <tr><td>API real</td><td>✅</td><td>Backend Express + PostgreSQL desplegado en AWS, con TLS y JWT</td></tr>
+  <tr><td>Autenticación</td><td>✅</td><td><code>/api/auth/salt</code>, <code>/register</code> y <code>/login</code>; <code>auth_hash</code> derivado en el dispositivo</td></tr>
+  <tr><td>Verificación de URLs</td><td>✅</td><td>Heurística local + Google Safe Browsing vía <code>POST /api/qr-check</code></td></tr>
+  <tr><td>Persistencia</td><td>✅</td><td>Room 2.8.5, historial por <code>userId</code>, migración v1→v2 y esquema exportado</td></tr>
   <tr><td>Integración 1</td><td>✅</td><td>CameraX para la vista de cámara</td></tr>
   <tr><td>Integración 2</td><td>✅</td><td>ML Kit Barcode Scanning (cámara y galería)</td></tr>
   <tr><td>Integración 3</td><td>✅</td><td>SAF + <code>PdfDocument</code> y Photo Picker del sistema</td></tr>
   <tr><td>Arquitectura MVVM</td><td>✅</td><td>Pantalla → ViewModel → Repository → Room/Retrofit</td></tr>
-  <tr><td>Bóveda de contraseñas</td><td>⏳</td><td>Pospuesta a 26.3.1 por decisión de alcance</td></tr>
-  <tr><td>Backend propio</td><td>⏳</td><td>Proyecto separado, aún no disponible</td></tr>
+  <tr><td>Bóveda de contraseñas</td><td>➖</td><td>Fuera del alcance de esta entrega por decisión de equipo</td></tr>
+  <tr><td>Cambio de contraseña maestra y eliminación de cuenta</td><td>➖</td><td>Fuera del alcance / pendientes de diseño</td></tr>
 </table>
 
 <div class="note">
-  <strong>Desviaciones declaradas.</strong> (1) La pestaña inferior «Bóveda» se sustituyó temporalmente por «Brechas», porque la bóveda no forma parte de esta entrega. (2) El Security Score se calcula solo con el historial de escaneos: cada URL peligrosa resta 30 puntos y cada sospechosa 10. (3) La verificación de URLs es heurística local; Safe Browsing necesita un proxy en el backend y queda pendiente. (4) El login usa un repositorio simulado en memoria hasta que exista la API propia.
+  <strong>Desviaciones declaradas.</strong> (1) La pestaña inferior «Bóveda» se sustituyó por «Brechas», porque la bóveda no forma parte de esta entrega. (2) El Security Score se calcula solo con el historial de escaneos: cada URL peligrosa resta 30 puntos y cada sospechosa 10. (3) La verificación remota es fail-closed: si Safe Browsing no responde, la app no muestra la URL como segura. (4) La bóveda, el re-cifrado y el cambio de contraseña maestra quedan fuera de alcance.
 </div>
 
-<h2>4. Arquitectura MVVM</h2>
+<h2>4. Arquitectura MVVM y sistema completo</h2>
 <p>La aplicación sigue el patrón <strong>Model-View-ViewModel</strong> con una separación estricta de responsabilidades. Las pantallas Compose no contienen lógica de negocio, red, criptografía ni acceso a datos: solo pintan un estado inmutable y emiten eventos.</p>
 
 <pre>Compose (ui/screens)  ──eventos──▶  ViewModel (StateFlow)  ──▶  Repository
@@ -194,7 +200,7 @@
                                                      │
                                     ┌────────────────┴────────────────┐
                                     ▼                                 ▼
-                          Room (historial QR)              Retrofit (HIBP)</pre>
+                          Room (historial QR)              Retrofit (API + HIBP)</pre>
 
 <h3>4.1 Capas y paquetes</h3>
 <table>
@@ -206,10 +212,23 @@
   <tr><td>Composición</td><td><code>di</code></td><td><code>AppGraph</code> y <code>AppContainer</code>: un service locator simple inicializado en <code>SecureUpApplication</code>.</td></tr>
 </table>
 
-<h3>4.2 Decisiones de diseño</h3>
+<h3>4.2 Sistema completo</h3>
+<pre>App Android (HTTPS, JWT)
+        │
+        ▼
+nginx en EC2 (TLS Let's Encrypt, HTTP/2, HSTS)
+        │  proxy_pass 127.0.0.1:8080
+        ▼
+API Express 5 (Argon2id, JWT, Safe Browsing)
+        │  rol secureup_app
+        ▼
+PostgreSQL 16 (rol owner solo para migraciones)</pre>
+<p>La instancia EC2 corre en AWS Academy y puede apagarse al cerrar el laboratorio. nginx termina TLS y aplica cabeceras de seguridad; la API escucha solo en loopback y PostgreSQL no publica puertos. El rol <code>secureup_app</code> usa la API con permisos mínimos; el rol <em>owner</em> solo se emplea para migraciones.</p>
+
+<h3>4.3 Decisiones de diseño</h3>
 <ul>
   <li><strong>Un ViewModel por pantalla</strong> con su propio <code>data class</code> de estado. La UI nunca muta el estado directamente.</li>
-  <li><strong>Repositorios como contratos</strong> en <code>domain/repository</code>. Las pruebas sustituyen HIBP por un doble sin necesidad de red.</li>
+  <li><strong>Repositorios como contratos</strong> en <code>domain/repository</code>. Las pruebas sustituyen la red por dobles.</li>
   <li><strong>Operaciones de E/S en <code>Dispatchers.IO</code></strong> y análisis de URL en <code>Dispatchers.Default</code>; nunca en el hilo principal.</li>
   <li><strong>Estado que sobrevive a la navegación</strong> con <code>collectAsState()</code> y <code>StateFlow</code>; el escáner limpia la URL detectada después de navegar para no repetir la acción al recomponer.</li>
   <li><strong>Sin dependencias nuevas</strong> fuera de las aprobadas: Room, KSP, Retrofit, CameraX y ML Kit.</li>
@@ -218,8 +237,14 @@
 <h2>5. Funcionalidades y flujos</h2>
 
 <h3>5.1 Autenticación</h3>
-<p>Registro y login validan correo y contraseña maestra (mínimo 12 caracteres, confirmación en el registro). Al autenticarse, <code>AuthViewModel</code> guarda el <code>User</code> en <code>SessionManager</code> y la navegación limpia la pila para que «atrás» salga de la app. El cierre de sesión borra la sesión en memoria y vuelve al login.</p>
-<p class="small">Limitación: <code>FakeAuthRepository</code> acepta cualquier correo válido con contraseña de 12+ caracteres. No hay backend todavía.</p>
+<p>Registro y login validan correo y contraseña maestra (mínimo 12 caracteres, confirmación en el registro). El flujo es:</p>
+<ol>
+  <li>La app pide <code>GET /api/auth/salt?email=</code> y recibe <code>salt</code>, <code>kdf_version</code> y <code>kdf_iterations</code>.</li>
+  <li><code>CryptoManager</code> normaliza la contraseña a NFC, ejecuta PBKDF2-HMAC-SHA256 y deriva <code>auth_hash</code> y <code>vaultKey</code> con HKDF-Expand de un bloque y etiquetas distintas.</li>
+  <li>La app envía solo <code>auth_hash</code>; el backend lo protege con Argon2id y devuelve un JWT HS256 de 30 minutos.</li>
+  <li><code>AuthViewModel</code> guarda el <code>User</code> y el token en <code>SessionManager</code> (RAM); la navegación limpia la pila y el cierre de sesión borra la sesión.</li>
+</ol>
+<p class="small">La contraseña maestra nunca se envía, se guarda ni se registra. El backend verifica con un verificador señuelo cuando el correo no existe, para no filtrar por tiempo si la cuenta está registrada.</p>
 
 <h3>5.2 Verificador de brechas</h3>
 <ol>
@@ -238,7 +263,7 @@
   <li><strong>Permiso:</strong> <code>CAMERA</code> se pide en tiempo de ejecución con explicación; si se deniega, queda la galería.</li>
   <li><strong>Linterna:</strong> botón superpuesto que alterna <code>enableTorch</code> y anuncia su estado a los servicios de accesibilidad.</li>
   <li><strong>Errores de cámara:</strong> si la cámara no puede iniciarse, se muestra un aviso y queda disponible la galería.</li>
-  <li><strong>Sin duplicados:</strong> la detección se mantiene activa hasta salir de la pantalla y se descarta la repetición del mismo QR en una ventana corta; un solo escaneo produce una sola fila en el historial. Cuatro pruebas unitarias cubren esta lógica.</li>
+  <li><strong>Sin duplicados:</strong> la detección se mantiene activa hasta salir de la pantalla y se descarta la repetición del mismo QR en una ventana corta; un solo escaneo produce una sola fila en el historial.</li>
 </ul>
 
 <h3>5.4 Reglas de <code>UrlAnalyzer</code></h3>
@@ -247,20 +272,20 @@
   <tr><td>Esquema distinto de <code>http</code>/<code>https</code>, URL inválida o host vacío</td><td>Peligroso</td></tr>
   <tr><td>Usuario/contraseña embebidos (<code>https://banco.com@malicioso.example</code>)</td><td>Peligroso</td></tr>
   <tr><td>Sin TLS (<code>http</code>), IP literal, punycode (<code>xn--</code>), acortador conocido o URL de más de 150 caracteres</td><td>Sospechoso</td></tr>
-  <tr><td>Sin señales</td><td>Seguro (sin amenazas conocidas)</td></tr>
+  <tr><td>Sin señales locales y Safe Browsing sin coincidencias</td><td>Seguro (sin amenazas conocidas)</td></tr>
 </table>
-<p>Solo las URLs seguras muestran «Abrir en el navegador». Las demás muestran las señales detectadas y un aviso; la URL completa siempre es visible y seleccionable. Nunca se abre automáticamente.</p>
+<p>Solo las URLs seguras muestran «Abrir en el navegador». Las demás muestran las señales detectadas y un aviso; la URL completa siempre es visible y seleccionable. Nunca se abre automáticamente. La consulta remota exige JWT y devuelve <code>SAFE</code>, <code>SUSPICIOUS</code> o <code>DANGEROUS</code>; si el servicio falla, la app conserva el veredicto local y avisa que no pudo verificar.</p>
 
 <h3>5.5 Historial y PDF</h3>
-<p>El escaneo se guarda en Room con URL, veredicto y marca de tiempo. La pantalla de historial observa la base de datos y permite:</p>
+<p>El escaneo se guarda en Room con URL, veredicto, marca de tiempo y el UUID del usuario de la sesión. La pantalla de historial observa la base de datos filtrando por esa cuenta y permite:</p>
 <ul>
-  <li><strong>Exportar PDF:</strong> <code>PdfDocument</code> genera una tabla con fecha, veredicto y URL (15 filas por página) y la escribe en el <code>Uri</code> que devuelve el selector de documentos (SAF). No requiere permisos de almacenamiento.</li>
-  <li><strong>Borrar todo:</strong> diálogo de confirmación y <code>DELETE</code> sobre la tabla.</li>
+  <li><strong>Exportar PDF:</strong> <code>PdfDocument</code> genera una tabla con fecha, veredicto y URL y la escribe en el <code>Uri</code> que devuelve el selector de documentos (SAF). No requiere permisos de almacenamiento.</li>
+  <li><strong>Borrar todo:</strong> diálogo de confirmación y borrado solo de los registros de la cuenta activa.</li>
   <li><strong>Abrir un registro:</strong> vuelve a la pantalla de resultado con el análisis de esa URL.</li>
 </ul>
 
 <h3>5.6 Inicio y perfil</h3>
-<p><code>HomeViewModel</code> observa el historial y calcula el score con datos reales: <code>100 − 30 × peligrosas − 10 × sospechosas</code>, acotado entre 0 y 100. También muestra el total de escaneos, las alertas y el último escaneo. El perfil muestra el correo de la sesión, la versión y el cierre de sesión.</p>
+<p><code>HomeViewModel</code> observa el historial de la cuenta y calcula el score con datos reales: <code>100 − 30 × peligrosas − 10 × sospechosas</code>, acotado entre 0 y 100. También muestra el total de escaneos, las alertas y el último escaneo. El perfil muestra el correo de la sesión, la versión y el cierre de sesión.</p>
 
 <h2>6. Integración con la API de brechas (HIBP)</h2>
 <p>Se usa la API v3 de Pwned Passwords, que no requiere clave. El contrato se declara con Retrofit:</p>
@@ -273,20 +298,21 @@ suspend fun getRange(@Path("prefix") prefix: String): Response&lt;String&gt;</pr
   <tr><td>Normalización</td><td><code>java.text.Normalizer</code> NFC antes de calcular el hash.</td></tr>
   <tr><td>Relleno</td><td><code>Add-Padding</code> evita que el tamaño de la respuesta delate el prefijo.</td></tr>
   <tr><td>Errores</td><td>5xx → servidor; 4xx y <code>IOException</code> → red; cuerpo vacío o línea mal formada → respuesta inválida.</td></tr>
-  <tr><td>Pruebas</td><td>7 pruebas con una implementación falsa de <code>HibpApi</code>: prefijo enviado, sufijo encontrado, relleno, error de red y NFC.</td></tr>
+  <tr><td>Pruebas</td><td>Pruebas con una implementación falsa de <code>HibpApi</code>: prefijo enviado, sufijo encontrado, relleno, error de red y NFC.</td></tr>
 </table>
-<p>La API propia (registro, login y vault) sigue pendiente. Cuando exista, el cliente enviará <code>auth_hash</code> derivado con PBKDF2 + HKDF y el blob cifrado con AES-256-GCM; la contraseña maestra nunca se enviará.</p>
+<p>La contraseña completa nunca sale del dispositivo. Safe Browsing sigue el mismo principio de mínimo privilegio: la API key vive solo en el backend y la app llama a <code>/api/qr-check</code> con su JWT.</p>
 
 <h2>7. Persistencia con Room</h2>
 <table>
   <tr><th>Elemento</th><th>Detalle</th></tr>
-  <tr><td>Entidad</td><td><code>ScanHistoryEntity</code> → tabla <code>scan_history</code>: <code>id</code> autogenerado, <code>url</code>, <code>verdict</code> (texto), <code>scannedAt</code>.</td></tr>
-  <tr><td>DAO</td><td><code>observeAll(): Flow&lt;List&lt;ScanRecord&gt;&gt;</code>, <code>insert</code>, <code>clear</code>.</td></tr>
-  <tr><td>Base</td><td><code>SecureUpDatabase</code>, versión 1, instancia única con doble comprobación.</td></tr>
-  <tr><td>Esquema</td><td>Exportado en <code>app/schemas/</code> y versionado en el repositorio para futuras migraciones.</td></tr>
+  <tr><td>Entidad</td><td><code>ScanHistoryEntity</code> → tabla <code>scan_history</code>: <code>id</code> autogenerado, <code>userId</code>, <code>url</code>, <code>verdict</code> (texto), <code>scannedAt</code>.</td></tr>
+  <tr><td>Aislamiento</td><td>Todas las consultas filtran por <code>userId</code>; dos cuentas en el mismo teléfono no ven el historial de la otra.</td></tr>
+  <tr><td>DAO</td><td><code>observeByUser(userId): Flow&lt;List&lt;ScanRecord&gt;&gt;</code>, <code>insert</code>, <code>clearByUser</code>.</td></tr>
+  <tr><td>Base</td><td><code>SecureUpDatabase</code>, versión 2, instancia única con doble comprobación.</td></tr>
+  <tr><td>Migración</td><td>v1→v2 añade <code>userId</code> y descarta los registros anteriores, que no tenían dueño conocido. Esquema exportado en <code>app/schemas/</code>.</td></tr>
   <tr><td>Repositorio</td><td><code>RoomScanHistoryRepository</code> mapea entidad ↔ modelo de dominio.</td></tr>
 </table>
-<p>El veredicto se guarda como texto (<code>SAFE</code>, <code>SUSPICIOUS</code>, <code>DANGEROUS</code>) para que la base siga siendo legible si cambia el orden del enum. El historial no se cifra porque solo contiene URLs y veredictos, no credenciales; la bóveda, que sí contiene secretos, tendrá cifrado AES-GCM en la siguiente entrega.</p>
+<p>El veredicto se guarda como texto (<code>SAFE</code>, <code>SUSPICIOUS</code>, <code>DANGEROUS</code>) para que la base siga siendo legible si cambia el orden del enum. El historial no se cifra porque solo contiene URLs y veredictos, no credenciales; la bóveda, que sí contiene secretos, queda fuera de esta entrega.</p>
 
 <h2>8. Integraciones del dispositivo</h2>
 <table>
@@ -301,20 +327,25 @@ suspend fun getRange(@Path("prefix") prefix: String): Response&lt;String&gt;</pr
 <table>
   <tr><th>Control</th><th>Implementación verificada</th></tr>
   <tr><td>Contraseña maestra</td><td>Nunca se persiste ni se envía; solo vive en memoria durante la sesión.</td></tr>
-  <tr><td>KDF y cifrado (entrega previa)</td><td>PBKDF2-HMAC-SHA256 con mínimo 600 000 iteraciones y HKDF-Expand de un bloque para <code>auth_hash</code> y clave del vault; AES-256-GCM con nonce de 12 bytes y AAD = UUID.</td></tr>
+  <tr><td>Derivación en el dispositivo</td><td>PBKDF2-HMAC-SHA256 con 600 000 iteraciones y normalización NFC; <code>auth_hash</code> y <code>vaultKey</code> separados por HKDF-Expand con etiquetas distintas.</td></tr>
+  <tr><td>Verificación en el servidor</td><td>Argon2id (19 MiB, t=2, p=1, 32 bytes) sobre <code>auth_hash</code>; el servidor nunca recibe la contraseña maestra.</td></tr>
+  <tr><td>Sesión</td><td>JWT HS256 de 30 minutos, con <code>iss=secureup-api</code>, <code>aud=secureup-app</code> y <code>sub</code>; sin refresh token.</td></tr>
+  <tr><td>Enumeración de cuentas</td><td>Salt señuelo determinista para correos inexistentes y errores de login genéricos.</td></tr>
+  <tr><td>Fuerza bruta</td><td>Rate limit: registro 5/hora por IP, login 10/min por IP y QR 20/min por usuario.</td></tr>
   <tr><td>Brechas</td><td>k-anonimato: solo el prefijo SHA-1 de 5 caracteres; respuesta con relleno.</td></tr>
-  <tr><td>Red</td><td>Solo HTTPS; <code>usesCleartextTraffic="false"</code>.</td></tr>
+  <tr><td>Red</td><td>Solo HTTPS en release; <code>usesCleartextTraffic="false"</code>; nginx con HSTS, <code>X-Content-Type-Options</code>, <code>X-Frame-Options</code> y <code>Referrer-Policy</code>.</td></tr>
   <tr><td>Manifest</td><td><code>allowBackup="false"</code>, un solo componente exportado (launcher), permisos <code>INTERNET</code> y <code>CAMERA</code> en tiempo de ejecución.</td></tr>
-  <tr><td>Registros</td><td>Sin <code>Log.*</code> en <code>app/src/main</code>; no se registran contraseñas, hashes ni tokens.</td></tr>
+  <tr><td>Capturas</td><td><code>FLAG_SECURE</code> en login, registro y verificador de brechas.</td></tr>
+  <tr><td>Registros</td><td>Sin <code>Log.*</code> con contraseñas, hashes o tokens; pino redacta cuerpos y cabeceras sensibles en el backend.</td></tr>
   <tr><td>QR</td><td>URL no confiable: se muestra completa, se analiza antes de abrir y nunca se abre sola; solo <code>http</code>/<code>https</code>.</td></tr>
-  <tr><td>Secretos</td><td>Ninguna API key en la app ni en el repositorio.</td></tr>
+  <tr><td>Secretos</td><td>Ninguna API key en la app ni en el repositorio; la de Safe Browsing vive en el backend.</td></tr>
 </table>
 <div class="ok">
-  <strong>Verificación automática:</strong> <code>lintDebug</code> terminó con <strong>0 errores</strong> y 22 advertencias (targetSdk no reciente, recursos sin usar, plurales y avisos de versiones). No se encontraron llamadas a <code>Log</code> en el código de producción.
+  <strong>Verificación automática:</strong> <code>lintDebug</code> terminó con <strong>0 errores</strong> y 28 advertencias (targetSdk no reciente, dependencias con versiones nuevas y avisos de recursos). No se encontraron llamadas a <code>Log</code> con datos sensibles en el código de producción.
 </div>
 
 <h2>10. Pruebas y calidad</h2>
-<h3>10.1 Pruebas unitarias</h3>
+<h3>10.1 Pruebas unitarias de la app</h3>
 <table>
   <tr><th>Clase</th><th>Pruebas</th><th>Qué cubre</th></tr>
   <tr><td><code>CryptoManagerTest</code></td><td>28</td><td>Vectores de PBKDF2/HKDF, nonce distinto por operación, manipulación de ciphertext y AAD.</td></tr>
@@ -323,52 +354,60 @@ suspend fun getRange(@Path("prefix") prefix: String): Response&lt;String&gt;</pr
   <tr><td><code>AuthValidatorTest</code></td><td>6</td><td>Reglas de correo y contraseña maestra.</td></tr>
   <tr><td><code>AuthViewModelTest</code></td><td>5</td><td>Estados de carga, error y éxito.</td></tr>
   <tr><td><code>BreachViewModelTest</code></td><td>5</td><td>Resultado, error, carga y borrado de la contraseña.</td></tr>
-  <tr><td><code>FakeAuthRepositoryTest</code></td><td>4</td><td>Login y registro simulados, incluido el correo de error.</td></tr>
   <tr><td><code>ScannerViewModelTest</code></td><td>4</td><td>Deduplicación del mismo QR, ventana de tiempo y guardado de un QR distinto.</td></tr>
-  <tr><td><code>ExampleUnitTest</code></td><td>1</td><td>Prueba base del proyecto.</td></tr>
-  <tr><td><strong>Total</strong></td><td><strong>71</strong></td><td><strong>0 fallos</strong> · <code>testDebugUnitTest</code></td></tr>
+  <tr><td><code>RemoteAuthRepositoryTest</code>, <code>RemoteQrCheckRepositoryTest</code>, <code>RoomScanHistoryRepositoryTest</code>, <code>SessionManagerTest</code>, <code>PdfLayoutTest</code> y otros</td><td>57</td><td>Flujos reales de salt/registro/login, veredicto remoto, aislamiento por cuenta, sesión, PDF y validaciones.</td></tr>
+  <tr><td><strong>Total</strong></td><td><strong>123</strong></td><td><strong>0 fallos</strong> · <code>testDebugUnitTest</code></td></tr>
 </table>
-<p>Además hay 6 pruebas instrumentadas de <code>CryptoManager</code> que repiten los vectores en el proveedor criptográfico de Android (Conscrypt) y una prueba base de instrumentación.</p>
+<p>Además hay pruebas instrumentadas de <code>CryptoManager</code> que repiten los vectores en el proveedor criptográfico de Android (Conscrypt) y una prueba base de instrumentación.</p>
 
-<h3>10.2 Pruebas manuales en dispositivo</h3>
+<h3>10.2 Pruebas del backend</h3>
+<table>
+  <tr><th>Conjunto</th><th>Resultado</th></tr>
+  <tr><td>Lint de JavaScript</td><td>30 archivos, sin errores</td></tr>
+  <tr><td>Pruebas unitarias</td><td>29/29 en verde</td></tr>
+  <tr><td>Pruebas de integración</td><td>21 en verde + 1 omitida</td></tr>
+  <tr><td>Build de Docker</td><td>Correcto</td></tr>
+  <tr><td>Health check</td><td><code>https://secureup.ddns.net/health</code> → <code>{"status":"ok",...}</code></td></tr>
+</table>
+
+<h3>10.3 Pruebas manuales en dispositivo</h3>
 <table>
   <tr><th>Prueba</th><th>Resultado</th></tr>
-  <tr><td>Instalación del APK debug en teléfono físico (Android 16 / API 36) y emulador (API 35)</td><td>Correcta</td></tr>
-  <tr><td>Onboarding → login con credenciales válidas</td><td>Navega al Inicio con sesión</td></tr>
+  <tr><td>Instalación del APK release firmado en teléfono físico</td><td>Correcta</td></tr>
+  <tr><td>Registro y login contra el backend de AWS</td><td>Correctos, con JWT</td></tr>
   <tr><td>Verificación real de <code>password</code> en HIBP</td><td>«Expuesta» · 52 372 427 apariciones</td></tr>
-  <tr><td>QR seguro desde galería (<code>https://example.com</code>)</td><td>«Seguro» y botón para abrir</td></tr>
-  <tr><td>QR peligroso (<code>https://banco.com@malicioso.example/login</code>)</td><td>«Peligroso», señal de user-info y sin botón de abrir</td></tr>
-  <tr><td>Cerrar el proceso y volver a entrar</td><td>El historial, las alertas y el score se conservan (Room)</td></tr>
-  <tr><td>Exportar historial a PDF</td><td>Archivo de 40 160 bytes generado en Descargas</td></tr>
+  <tr><td>QR seguro desde galería (<code>https://example.com/</code>)</td><td>«Seguro» y botón para abrir</td></tr>
+  <tr><td>QR peligroso (<code>https://testsafebrowsing.appspot.com/s/malware.html</code>)</td><td>«Peligroso» según Safe Browsing, sin botón de abrir</td></tr>
+  <tr><td>Cerrar el proceso y volver a entrar</td><td>El historial de la cuenta se conserva (Room)</td></tr>
+  <tr><td>Exportar historial a PDF</td><td>Archivo generado en Descargas</td></tr>
   <tr><td>Cerrar sesión</td><td>Vuelve al login y limpia la sesión</td></tr>
 </table>
 
 <h2>11. Evidencias de funcionamiento</h2>
 <div class="grid">
-  <figure><img src="evidencias/01-login.png" alt="Login"><figcaption>Login con validación</figcaption></figure>
-  <figure><img src="evidencias/02-brecha-expuesta.png" alt="Brecha"><figcaption>HIBP: «password» expuesta 52 372 427 veces</figcaption></figure>
-  <figure><img src="evidencias/03-qr-seguro.png" alt="QR seguro"><figcaption>QR seguro desde galería</figcaption></figure>
-  <figure><img src="evidencias/04-qr-peligroso.png" alt="QR peligroso"><figcaption>QR peligroso: no se ofrece abrir</figcaption></figure>
-  <figure><img src="evidencias/05-inicio-score.png" alt="Inicio"><figcaption>Inicio con score real (70) y última alerta</figcaption></figure>
-  <figure><img src="evidencias/06-historial.png" alt="Historial"><figcaption>Historial persistido en Room</figcaption></figure>
-  <figure><img src="evidencias/08-splash.png" alt="Splash"><figcaption>Splash con el logo de marca</figcaption></figure>
+  <figure><img src="evidencias/reporte/app-01-splash.jpg" alt="Splash"><figcaption>Splash de la aplicación</figcaption></figure>
+  <figure><img src="evidencias/reporte/app-02-onboarding-1.jpg" alt="Onboarding 1"><figcaption>Onboarding: primera pantalla</figcaption></figure>
+  <figure><img src="evidencias/reporte/app-03-onboarding-2.jpg" alt="Onboarding 2"><figcaption>Onboarding: segunda pantalla</figcaption></figure>
+  <figure><img src="evidencias/reporte/app-06-inicio.jpg" alt="Inicio"><figcaption>Inicio con Security Score e historial de la cuenta</figcaption></figure>
+  <figure><img src="evidencias/reporte/app-08-escaner.jpg" alt="Escáner"><figcaption>Escáner QR con cámara o galería</figcaption></figure>
 </div>
-<p class="small">Las capturas 01–06 se tomaron en el emulador API 35; la captura del splash se tomó en un dispositivo físico durante la verificación de esta entrega. El PDF de ejemplo está en <code>docs/evidencias/ejemplo-historial.pdf</code>.</p>
+<p class="small">Capturas de la app en un teléfono físico, tomadas el 29/11/2026 durante el desarrollo, sin recortes ni retoques. Las capturas del APK release 26.3.1 (resultados QR, historial y perfil con la versión visible) no estaban disponibles al cierre de esta entrega; se declaran pendientes y no se sustituyen por las capturas 01–08 de 26.2.1. El PDF de ejemplo del historial está en <code>docs/evidencias/ejemplo-historial.pdf</code>.</p>
 
 <h2>12. Limitaciones y trabajo futuro</h2>
 <table>
   <tr><th>Limitación</th><th>Impacto</th><th>Trabajo futuro</th></tr>
-  <tr><td>Sin backend propio</td><td>Login y registro son simulados; no hay cuentas reales ni sincronización.</td><td>Implementar la API REST (registro, login, vault) y sustituir <code>FakeAuthRepository</code>.</td></tr>
+  <tr><td>Instancia de AWS Academy</td><td>Puede apagarse al cerrar el laboratorio; la app deja de conectar.</td><td>Migrar a una cuenta con disponibilidad continua o documentar el arranque.</td></tr>
   <tr><td>Sin bóveda</td><td>No se guardan credenciales todavía.</td><td>Room cifrado + AES-256-GCM, pantallas de lista, detalle y alta.</td></tr>
-  <tr><td>Análisis de URL heurístico</td><td>No detecta campañas nuevas ni dominios recién registrados.</td><td>Proxy de Google Safe Browsing en el backend.</td></tr>
+  <tr><td>Sin refresh token</td><td>Al expirar el JWT hay que volver a iniciar sesión.</td><td>Valorar refresh token si el producto lo necesita.</td></tr>
+  <tr><td>Análisis de URL heurístico + Safe Browsing</td><td>No detecta campañas nuevas ni dominios recién registrados por sí solo.</td><td>Mantener Safe Browsing actualizado y revisar reglas locales.</td></tr>
   <tr><td>Score parcial</td><td>Solo considera escaneos, no la fortaleza de contraseñas.</td><td>Incorporar las métricas de la bóveda.</td></tr>
   <tr><td>Historial sin cifrar</td><td>Contiene URLs visitadas, no secretos.</td><td>Valorar cifrado si se añaden datos sensibles.</td></tr>
   <tr><td>Cambio de contraseña maestra y eliminación de cuenta</td><td>Pendientes de diseño y backend.</td><td>Implementarlos junto con la bóveda.</td></tr>
 </table>
 
 <h2>13. Conclusiones</h2>
-<p>La entrega demuestra un corte vertical funcional: una pantalla Compose que no sabe de red, un ViewModel que orquesta, un repositorio que decide el origen del dato y una fuente real (HIBP o Room). Las tres integraciones —API, cámara/ML y PDF/SAF— funcionan en un dispositivo y están cubiertas por pruebas o por verificación manual documentada.</p>
-<p>El resultado más importante es de privacidad: la verificación de brechas se hizo contra el servicio real sin enviar la contraseña ni su hash completo. Ese mismo principio guiará la bóveda de la siguiente entrega: una sola derivación costosa, claves que nunca salen del dispositivo y cifrado autenticado por entrada.</p>
+<p>La entrega demuestra un corte vertical funcional completo: una pantalla Compose que no sabe de red, un ViewModel que orquesta, un repositorio que decide el origen del dato y fuentes reales (API desplegada, HIBP y Room). Las integraciones —API, cámara/ML y PDF/SAF— funcionan en un dispositivo y están cubiertas por pruebas o por verificación manual documentada.</p>
+<p>El resultado más importante es de privacidad: la autenticación se hace contra un backend real sin enviar la contraseña maestra, y la verificación de brechas se hizo contra el servicio real sin enviar la contraseña ni su hash completo. Safe Browsing se consulta a través del backend, de modo que la API key nunca llega al APK.</p>
 
 <h2>14. Referencias</h2>
 <ul class="small">
@@ -377,6 +416,7 @@ suspend fun getRange(@Path("prefix") prefix: String): Response&lt;String&gt;</pr
   <li>Android Developers. <em>CameraX overview</em>. developer.android.com/media/camera/camerax</li>
   <li>Google ML Kit. <em>Barcode Scanning</em>. developers.google.com/ml-kit/vision/barcode-scanning/android</li>
   <li>Have I Been Pwned. <em>Pwned Passwords API v3</em>. haveibeenpwned.com/API/v3#PwnedPasswords</li>
+  <li>Google. <em>Safe Browsing v4 Lookup API</em>. developers.google.com/safe-browsing/v4/lookup-api</li>
   <li>OWASP. <em>Password Storage Cheat Sheet</em>. cheatsheetseries.owasp.org</li>
   <li>OWASP. <em>Mobile Application Security Verification Standard (MASVS)</em>.</li>
   <li>Square. <em>Retrofit</em>. square.github.io/retrofit/</li>

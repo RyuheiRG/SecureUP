@@ -5,7 +5,7 @@ Aplicación Android de seguridad digital personal: verifica contraseñas filtrad
 Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack Compose + MVVM).
 
 > **Rama de trabajo:** `develop`. `main` es solo el cascarón inicial del repositorio.
-> **Entrega actual:** `26.3.1` — 1 de diciembre de 2026.
+> **Entrega actual:** [`26.3.1`](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.1) — 2 de diciembre de 2026.
 
 ---
 
@@ -24,19 +24,32 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack
 | Bóveda de contraseñas | ➖ | Fuera del alcance de esta entrega por decisión de equipo |
 | Empaquetado y firma | ✅ | APK y AAB de release firmados con keystore propia; ver [guía de firma](docs/FIRMA_Y_EMPAQUETADO.md) |
 
+### Release v26.3.1
+
+Los artefactos firmados están publicados en
+[GitHub Releases v26.3.1](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.1):
+
+| Artefacto | Tamaño | SHA-256 |
+| --- | ---: | --- |
+| `SecureUP-26.3.1-release.apk` | 34 857 332 B | `57946D53728B3BA8CB3C34A08ABAA38735DDC910B0F51407D8625AE0ABA795EE` |
+| `SecureUP-26.3.1-release.aab` | 22 457 691 B | `4282190F04454A209791C04CCA0A2CD0CC399C4A48DB47027B1619BC6A365325` |
+
+El APK está firmado con la clave de release (`CN=SecureUP`). Si tienes instalada
+una build de depuración, desinstálala antes: las firmas son distintas.
+
 ## Capturas
 
-| Login | Brecha expuesta |
+| Splash | Onboarding |
 | --- | --- |
-| ![Login](docs/evidencias/01-login.png) | ![Brecha](docs/evidencias/02-brecha-expuesta.png) |
+| ![Splash](docs/evidencias/reporte/app-01-splash.jpg) | ![Onboarding](docs/evidencias/reporte/app-02-onboarding-1.jpg) |
 
-| QR seguro | QR peligroso |
+| Inicio (Security Score) | Escáner QR |
 | --- | --- |
-| ![QR seguro](docs/evidencias/03-qr-seguro.png) | ![QR peligroso](docs/evidencias/04-qr-peligroso.png) |
+| ![Inicio](docs/evidencias/reporte/app-06-inicio.jpg) | ![Escáner](docs/evidencias/reporte/app-08-escaner.jpg) |
 
-| Inicio (score real) | Historial | Splash |
-| --- | --- | --- |
-| ![Inicio](docs/evidencias/05-inicio-score.png) | ![Historial](docs/evidencias/06-historial.png) | ![Splash](docs/evidencias/08-splash.png) |
+Capturas de la app en un teléfono físico, tomadas el 29/11/2026 durante el desarrollo. Las
+capturas del APK release 26.3.1 (resultados QR, historial y perfil con la versión visible) no
+estaban disponibles al cierre; se declaran pendientes y no se sustituyen por las de 26.2.1.
 
 ## Funcionalidades
 
@@ -79,6 +92,28 @@ Proyecto académico de **Desarrollo de Aplicaciones Móviles** (Kotlin + Jetpack
 - `minSdk 26` · `targetSdk 35` · `compileSdk 37`
 - `versionName 26.3.1` · `versionCode 3` · release firmado con keystore propia (RSA 4096)
 - APK debug probado en un dispositivo físico (Android 16, API 36) y en emulador (API 35)
+
+## Backend
+
+La API REST es un proyecto aparte:
+[`RyuheiRG/backend-secureup`](https://github.com/RyuheiRG/backend-secureup),
+desplegado en AWS (EC2 + nginx + TLS) y consumido por la app en
+**https://secureup.ddns.net/**.
+
+```powershell
+curl https://secureup.ddns.net/health
+# {"status":"ok","uptime_seconds":...}
+```
+
+Endpoints activos en esta entrega: `GET /health`, `GET /api/auth/salt?email=`,
+`POST /api/auth/register`, `POST /api/auth/login` y `POST /api/qr-check` (con JWT
+`Bearer`). La verificación de URLs con Google Safe Browsing pasa por el backend,
+que guarda la API key; la app nunca la conoce. `/api/vault`, el re-cifrado, el
+cambio de contraseña maestra y `DELETE /api/account` quedan fuera de alcance.
+
+> La instancia corre en **AWS Academy** y puede apagarse al cerrar el laboratorio.
+> Si la app no conecta, revisa primero el health check; el arranque puede tardar
+> uno o dos minutos.
 
 ## Arquitectura
 
@@ -141,35 +176,39 @@ Requisitos: JDK 17 o superior, Android SDK con API 37 y un dispositivo/emulador 
 .\gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
 
-# Pruebas unitarias (113 pruebas)
+# Pruebas unitarias (123 pruebas)
 .\gradlew testDebugUnitTest
 
 # Análisis estático
 .\gradlew lintDebug
 ```
 
-Resultado de la última verificación: **113 pruebas, 0 fallos** y **lint 0 errores, 28 advertencias**.
+Resultado de la última verificación: **123 pruebas, 0 fallos** y **lint 0 errores, 28 advertencias**.
 
 Para generar los artefactos de entrega (APK y AAB firmados) se necesita la keystore
 configurada en `local.properties`; el procedimiento completo está en
 [docs/FIRMA_Y_EMPAQUETADO.md](docs/FIRMA_Y_EMPAQUETADO.md):
 
 ```powershell
-.\gradlew assembleRelease bundleRelease "-Psecureup.apiBaseUrl=https://api.ejemplo.com/"
+.\gradlew assembleRelease bundleRelease
 ```
+
+El build de release usa por defecto `https://secureup.ddns.net/`. La propiedad
+`-Psecureup.apiBaseUrl` existe para apuntar a otro entorno HTTPS al publicar.
 
 ## Alcance y limitaciones
 
 - **La bóveda de contraseñas, el cambio de contraseña maestra y la eliminación de cuenta no forman parte de esta entrega** por decisión de equipo; la pestaña «Bóveda» se sustituye por «Brechas».
-- El backend es un proyecto aparte (API REST). La app apunta a la URL configurada en `API_BASE_URL`: `10.0.2.2` o `local.properties` en debug y una URL HTTPS en release.
+- El backend es un proyecto aparte (API REST). Release apunta a `https://secureup.ddns.net/`; debug usa `http://10.0.2.2:8080/` por defecto o la URL de `local.properties` para un teléfono físico.
 - La verificación de URLs combina el análisis heurístico local (`UrlAnalyzer`) con Google Safe Browsing a través del backend; si el backend no responde, el escaneo queda «sin verificar» y nunca se muestra como seguro.
 - El historial se guarda sin cifrar en la base local porque solo contiene URLs y veredictos, no credenciales.
 
 ## Documentación
 
+- [Manual técnico (DOCX)](docs/MANUAL_TECNICO.docx) · [PDF](docs/MANUAL_TECNICO.pdf)
 - [Reporte técnico (HTML)](docs/REPORTE_TECNICO.html) · [PDF](docs/REPORTE_TECNICO.pdf)
 - [Firma y empaquetado (procedimiento y evidencias)](docs/FIRMA_Y_EMPAQUETADO.md)
-- [Contrato del backend](BACKEND.md)
+- [Contrato y guía del backend](https://github.com/RyuheiRG/backend-secureup/blob/main/BACKEND.md)
 - [Diseño y tokens](DESIGN.md)
 - [Reglas del proyecto](AGENTS.md)
 
@@ -178,3 +217,4 @@ configurada en `local.properties`; el procedimiento completo está en
 - `main`: cascarón inicial (estructura, documentación y configuración).
 - `develop`: rama de integración; todo cambio llega por Pull Request desde `feature/*`.
 - Releases: la versión estable se etiqueta como `vAA.M.m` desde `develop`.
+- Entrega actual: [v26.3.1](https://github.com/RyuheiRG/SecureUP/releases/tag/v26.3.1).
